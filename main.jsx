@@ -1,0 +1,1926 @@
+import React, {
+  useState as state,
+  useEffect as effect,
+  useRef as ref,
+} from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Star,
+  Search,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  CalendarDays,
+  ChartNoAxesCombined,
+  TrendingUp,
+  CircleHelp,
+  X,
+  Zap,
+  MapPin,
+  Info,
+  Shield,
+  LayoutGrid,
+  ListFilter,
+  Check,
+  ChartColumnIncreasing,
+  Radio,
+  Clock3,
+  UserRound,
+  ClipboardList,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
+import "./style.css";
+
+const comps = {
+  "eng.1": "Premier League",
+  "esp.1": "LaLiga",
+  "ger.1": "Bundesliga",
+  "ita.1": "Serie A",
+  "uefa.champions": "Champions League",
+};
+const tabs = ["Partidos", "Pronósticos", "Favoritos"];
+const icons = [CalendarDays, ChartNoAxesCombined, Star];
+let teams = {};
+const teamName = (t) =>
+  ({
+    360: "Manchester United",
+    367: "Tottenham",
+    382: "Manchester City",
+    132: "Bayern Múnich",
+    110: "Inter",
+    331: "Brighton",
+    349: "Bournemouth",
+    122: "Colonia",
+    127: "Hamburgo",
+    268: "Mönchengladbach",
+    10388: "Elversberg",
+    3307: "Paderborn",
+    7911: "Hoffenheim",
+    598: "Union Berlin",
+    393: "Nott. Forest",
+    142: "Feyenoord",
+    139: "Ajax",
+    93: "Athletic Club",
+    90: "Deportivo",
+    437: "Oporto",
+    2980: "Bodø/Glimt",
+    124: "Dortmund",
+  })[t] ||
+  teams[t]?.[0] ||
+  "";
+const short = (t) =>
+  ({
+    360: "Man. United",
+    367: "Tottenham",
+    132: "Bayern",
+    110: "Inter",
+    382: "Man. City",
+    90: "Deportivo",
+    244: "Betis",
+    1068: "Atlético",
+    124: "Dortmund",
+    122: "Colonia",
+  })[t] ||
+  teams[t]?.[1] ||
+  teamName(t);
+const fmt = (d, opts) =>
+  new Date(d).toLocaleString("es-ES", opts).replaceAll(".", "");
+const time = (m) =>
+  m.timeValid
+    ? fmt(m.date, { hour: "2-digit", minute: "2-digit", hour12: false })
+    : "Por definir";
+const day = (d) => fmt(d, { day: "numeric", month: "short" });
+const key = (d) => new Date(d).toLocaleDateString("sv-SE");
+function when(d) {
+  let b = new Date();
+  if (key(d) === key(b)) return "Hoy";
+  b.setDate(b.getDate() + 1);
+  if (key(d) === key(b)) return "Mañana";
+  return day(d);
+}
+const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const longDay = (d) =>
+  title(
+    fmt(d, { weekday: "short", day: "numeric", month: "short" }).replace(
+      ",",
+      "",
+    ),
+  );
+const clean = (s) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+const full = (m) => short(m.h) + " vs " + short(m.a);
+const open = (m) => {
+  location.hash = "partido/" + m.id;
+};
+const pct = (n) => n + "%";
+const markets = [
+  "Gana local",
+  "Empate",
+  "Gana visitante",
+  "Ambos anotan",
+  "Más de 2,5 goles",
+  "Menos de 2,5 goles",
+  "No marcan ambos",
+];
+const values = (m) => [...m.p, m.btts, m.over, 100 - m.over, 100 - m.btts];
+function pick(m, k = -1) {
+  const v = values(m);
+  if (k == -1)
+    k = v.reduce(
+      (best, n, i) => (openMarket(m, i) && n > v[best] ? i : best),
+      0,
+    );
+  return {
+    k,
+    prob: v[k],
+    label:
+      k === 0
+        ? "Gana " + short(m.h)
+        : k === 2
+          ? "Gana " + short(m.a)
+          : markets[k],
+  };
+}
+const enough = (m) => Math.min(...m.samples) >= 3;
+const range = (m, n) => Date.parse(m.date) < Date.now() + 86400000 * n;
+function Logo({ id, size = 30 }) {
+  const [error, set] = state(false);
+  return error ? (
+    <Shield size={size} />
+  ) : (
+    <img
+      className={"shield " + (comps[id] ? "comp " + id.split(".")[0] : "")}
+      width={size}
+      height={size}
+      src={"/logos/" + id + ".png"}
+      onError={() => set(true)}
+      alt=""
+    />
+  );
+}
+function League({ id, size = 18 }) {
+  return (
+    <span className="league">
+      <Logo id={id} size={size} />
+      {comps[id]}
+    </span>
+  );
+}
+function Mark({ m, saved, toggle }) {
+  const active = saved.includes(m.id),
+    label =
+      (active ? "Quitar de favoritos" : "Añadir a favoritos") + " · " + full(m);
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      className={"mark " + (active ? "active" : "")}
+      onClick={(e) => {
+        e.stopPropagation();
+        toggle(m.id);
+      }}
+    >
+      <Star size={19} fill={active ? "currentColor" : "none"} />
+    </button>
+  );
+}
+function Dialog({ close, children }) {
+  const dialog = ref();
+  effect(() => {
+    const d = dialog.current;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === dialog.current) close();
+      }}
+    >
+      <div className="dialogBody">
+        <button className="square close" aria-label="Cerrar" onClick={close}>
+          <X size={19} />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+function Validation({ v }) {
+  if (!v) return null;
+  const format = (n) => n.toFixed(1).replace(".", ",") + "%";
+  return (
+    <>
+      <h3>
+        Prueba histórica · {v.season}/{v.season + 1}
+      </h3>
+      <p>
+        Recalculamos {v.total} encuentros usando solo resultados anteriores a
+        cada partido, con al menos tres partidos previos por club en la
+        competición. Comparamos el porcentaje medio estimado con la frecuencia
+        observada.
+      </p>
+      <div className="validation">
+        {[
+          "Mercado",
+          "Opción más probable",
+          "Favorito 1X2",
+          "Ambos anotan",
+          "Más de 2,5 goles",
+        ].map((label, i) => (
+          <div key={i}>
+            <span>{label}</span>
+            <span>{i ? format(v.rows[i - 1].expected) : "Estimado"}</span>
+            <b>
+              {i ? format((100 * v.rows[i - 1].hits) / v.total) : "Observado"}
+            </b>
+          </div>
+        ))}
+      </div>
+      <p>
+        La primera fila toma la opción con mayor porcentaje de los siete
+        mercados de cada partido. El resultado histórico no mide rentabilidad ni
+        asegura aciertos futuros.
+      </p>
+    </>
+  );
+}
+function About({ close, data }) {
+  return (
+    <Dialog close={close}>
+      <h2>Cómo funciona Pulso</h2>
+      <p>
+        Los porcentajes estiman la probabilidad de un resultado en 90 minutos.
+        Una cifra alta no garantiza que ocurra. Sin comparar las cuotas, tampoco
+        indica si una apuesta tiene valor.
+      </p>
+      <h3>Modelo de goles</h3>
+      <p>
+        Usamos las medias de goles de locales y visitantes de la competición y
+        hasta 15 partidos previos por equipo en la misma temporada y torneo.
+        Pesan más los encuentros recientes y los jugados en la misma condición
+        de local o visitante.
+      </p>
+      <p>
+        Ajustamos el ataque y la defensa hacia la media para moderar las
+        muestras pequeñas. Dos distribuciones de Poisson independientes estiman
+        los goles y las probabilidades. 1 significa victoria local, X empate y 2
+        victoria visitante. Más de 2,5 goles requiere al menos tres.
+      </p>
+      <h3>Cómo cambia el directo</h3>
+      <p>
+        Cuando hay partidos en juego, el servidor consulta ESPN cada 30
+        segundos. El proveedor puede tener retrasos. El modelo parte del
+        marcador y reduce la previsión de goles según el tiempo restante hasta
+        el 90′. A partir del minuto 10 ajusta el ritmo esperado con los tiros y
+        tiros a puerta disponibles. También tiene en cuenta las expulsiones
+        publicadas.
+      </p>
+      <p>
+        Se excluyen del top los mercados resueltos. Los cambios en puntos
+        porcentuales (pp) se comparan con la previa. El cálculo se pausa sin un
+        minuto fiable, si se pierde la actualización o desde el 90′. No se
+        modelan el añadido, la prórroga ni los penaltis. La prueba histórica
+        corresponde solo a la previa.
+      </p>
+      <Validation v={data.validation} />
+      <h3>Alcance de las estimaciones</h3>
+      <p>
+        El modelo no incorpora bajas, cambios de técnico, cuotas ni alineaciones
+        futuras. Las tácticas y los goleadores aportan contexto adicional. Las
+        probabilidades no se han calibrado en una muestra independiente. Los
+        pronósticos se actualizan con nuevos resultados.
+      </p>
+      <h3>Datos y actualización</h3>
+      <p>
+        Calendarios, escudos, resultados, onces y estadísticas de{" "}
+        <a href="https://www.espn.com/soccer/" target="_blank" rel="noreferrer">
+          ESPN
+        </a>
+        . Técnicos y retratos de{" "}
+        <a href="https://www.fotmob.com/" target="_blank" rel="noreferrer">
+          FotMob
+        </a>
+        . Última consulta del calendario el{" "}
+        {new Date(data.updated).toLocaleString("es-ES")}. Horas de tu
+        dispositivo ({Intl.DateTimeFormat().resolvedOptions().timeZone}).
+      </p>
+      <p>
+        Solo mayores de edad. Juega con responsabilidad y nunca arriesgues
+        dinero que necesites.
+      </p>
+    </Dialog>
+  );
+}
+function Header({ page, go, search, help }) {
+  return (
+    <header>
+      <div className="wrap head">
+        <button className="brand" onClick={() => go(0)}>
+          <img src="/pulso.svg" alt="" />
+          Pulso
+        </button>
+        <nav>
+          {tabs.map((t, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={i}
+                className={i === page ? "current" : ""}
+                onClick={() => go(i)}
+              >
+                <Icon size={18} />
+                {t}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="actions">
+          <button
+            className="search"
+            aria-label="Buscar partidos"
+            onClick={search}
+          >
+            <Search size={18} />
+            <span>Buscar equipo...</span>
+            <kbd>/</kbd>
+          </button>
+          <button
+            aria-label="Cómo funciona"
+            title="Cómo funciona"
+            className="question"
+            onClick={help}
+          >
+            <CircleHelp size={21} />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+function SearchBox({ close, events }) {
+  const [q, set] = state("");
+  effect(() => {
+    document.querySelector(".query")?.focus();
+  }, []);
+  const matches = events
+    .filter((m) =>
+      clean(
+        [teamName(m.h), teamName(m.a), full(m), comps[m.l]].join(" "),
+      ).includes(clean(q.trim())),
+    )
+    .slice(0, 10);
+  return (
+    <Dialog close={close}>
+      <h2>Buscar partido</h2>
+      <input
+        autoFocus
+        className="query"
+        placeholder="Equipo o competición"
+        value={q}
+        onChange={(e) => set(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && matches.length) {
+            close();
+            open(matches[0]);
+          }
+        }}
+      />
+      {matches.map((m) => (
+        <button
+          className="result"
+          onClick={() => {
+            close();
+            open(m);
+          }}
+          key={m.id}
+        >
+          <Logo id={m.h} size={22} />
+          <Logo id={m.a} size={22} />
+          <b>{full(m)}</b>
+          <small>
+            {active(m)
+              ? m.live.label + " · " + m.live.score.join("–")
+              : day(m.date)}
+          </small>
+          <ChevronRight size={15} />
+        </button>
+      ))}
+      {!matches.length && <p>No hay partidos programados para esa búsqueda.</p>}
+    </Dialog>
+  );
+}
+function Feature({ events }) {
+  const [idx, set] = state(0);
+  const top = [
+    "359",
+    "360",
+    "86",
+    "83",
+    "132",
+    "364",
+    "367",
+    "363",
+    "382",
+    "111",
+    "103",
+    "110",
+    "124",
+    "104",
+    "1068",
+    "160",
+  ];
+  const games = events.filter((m) => range(m, 8) && canPredict(m));
+  const featured = [...(games.length ? games : events.slice(0, 20))]
+    .sort((a, b) => rank(b) - rank(a))
+    .slice(0, 5);
+  function rank(m) {
+    return [m.h, m.a].reduce(
+      (sum, t) => sum + (top.includes(t) ? 30 - top.indexOf(t) : 0),
+      0,
+    );
+  }
+  const m = featured[idx % featured.length];
+  if (!m) return null;
+  return (
+    <section className="hero" aria-label="Partidos destacados">
+      <div className="herotop">
+        <span className="tag">
+          <Zap size={14} fill="currentColor" /> Partido destacado
+        </span>
+        <div className="arrows">
+          {[-1, 1].map((i) => (
+            <button
+              key={i}
+              aria-label={
+                i === 1 ? "Destacado siguiente" : "Destacado anterior"
+              }
+              onClick={() => set((idx + i + featured.length) % featured.length)}
+            >
+              {i === 1 ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="heroEvent" key={m.id}>
+        <League id={m.l} size={21} />
+        <div className="versus">
+          {[m.h, null, m.a].map((t) =>
+            t ? (
+              <div className="crest" key={t}>
+                <Logo id={t} size={88} />
+                <strong>{teamName(t)}</strong>
+              </div>
+            ) : (
+              <div key="time" className="kick">
+                <b>{time(m)}</b>
+                <span>{longDay(m.date)}</span>
+              </div>
+            ),
+          )}
+        </div>
+        <button className="primary" onClick={() => open(m)}>
+          Ver análisis <ArrowRight size={17} />
+        </button>
+      </div>
+      <div className="dots">
+        {featured.map((f, i) => (
+          <button
+            key={f.id}
+            aria-label={"Ver " + full(f)}
+            className={m === f ? "on" : ""}
+            onClick={() => set(i)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+function Ring({ n }) {
+  return (
+    <span className="ring">
+      <svg viewBox="0 0 48 48">
+        <circle
+          cx="24"
+          cy="24"
+          r="21"
+          fill="none"
+          strokeWidth="3.5"
+          stroke="var(--track)"
+        />
+        <circle
+          cx="24"
+          cy="24"
+          r="21"
+          fill="none"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          pathLength="100"
+          strokeDasharray={n + " 100"}
+          stroke="currentColor"
+        />
+      </svg>
+      {n}
+      <small>%</small>
+    </span>
+  );
+}
+function Picks({ events, go }) {
+  const eligible = events.filter(
+    (m) => enough(m) && canPredict(m) && range(m, 7),
+  );
+  const pool = eligible.length
+    ? eligible
+    : events.filter((m) => enough(m) && canPredict(m)).slice(0, 30);
+  const picks = [];
+  for (const options of [[0, 2], [3], [4, 5]]) {
+    const top = pool
+      .filter((m) => !picks.some((p) => p.m === m))
+      .map((m) => ({
+        m,
+        ...pick(
+          m,
+          options.reduce((a, b) => (values(m)[a] > values(m)[b] ? a : b)),
+        ),
+      }))
+      .sort((a, b) => b.prob - a.prob)[0];
+    if (top) picks.push(top);
+  }
+  return (
+    <section className="picks card">
+      <h2>
+        <TrendingUp size={22} />
+        Pronósticos destacados
+      </h2>
+      <div className="picklist">
+        {picks.map(({ m, prob, label }) => (
+          <button className="pick" key={m.id} onClick={() => open(m)}>
+            <span className="pair">
+              <Logo id={m.h} size={27} />
+              <Logo id={m.a} size={27} />
+            </span>
+            <span className="picktext">
+              <strong>{label}</strong>
+              <small>{full(m)}</small>
+            </span>
+            <Ring n={prob} />
+          </button>
+        ))}
+        {!picks.length && (
+          <p>Faltan partidos previos para calcular los destacados.</p>
+        )}
+      </div>
+      <button className="allpicks" onClick={() => go(1)}>
+        Ver todos los pronósticos <ArrowRight size={16} />
+      </button>
+    </section>
+  );
+}
+function Menu({ label, children, icon, active = false }) {
+  const node = ref();
+  effect(() => {
+    function hide(e) {
+      if (!node.current?.contains(e.target) || e.key === "Escape")
+        node.current?.removeAttribute("open");
+    }
+    document.addEventListener("pointerdown", hide);
+    document.addEventListener("keydown", hide);
+    return () => {
+      document.removeEventListener("pointerdown", hide);
+      document.removeEventListener("keydown", hide);
+    };
+  }, []);
+  return (
+    <details ref={node} className={active ? "menu filtered" : "menu"}>
+      <summary>
+        {icon}
+        {label}
+        <ChevronDown size={15} />
+      </summary>
+      <div
+        className="options"
+        onClick={() => node.current.removeAttribute("open")}
+      >
+        {children}
+      </div>
+    </details>
+  );
+}
+function FixtureRow({ m, page, market, ...favorites }) {
+  const p = pick(m, market);
+  return (
+    <article className="fixture row" onClick={() => open(m)}>
+      <div className="when">
+        <b>{m.live ? m.live.score.join(" – ") : time(m)}</b>
+        <small className={m.live ? "green" : ""}>
+          {m.live?.label || when(m.date)}
+        </small>
+      </div>
+      <button className="duel" aria-label={"Analizar " + full(m)}>
+        <span>
+          {teamName(m.h)}
+          <Logo id={m.h} />
+        </span>
+        <small>vs</small>
+        <span>
+          <Logo id={m.a} />
+          {teamName(m.a)}
+        </span>
+      </button>
+      <div className="odds">
+        {m.p.map((v, i) => (
+          <span key={i} className={v === Math.max(...m.p) ? "highest" : ""}>
+            {enough(m) && canPredict(m) ? shownPct(m, v) : "—"}
+          </span>
+        ))}
+      </div>
+      <div className="prediction">
+        {!canPredict(m) ? (
+          "En espera"
+        ) : !openMarket(m, market) ? (
+          "Resuelto"
+        ) : enough(m) ? (
+          <>
+            <span>{p.label}</span>
+            <b>{shownPct(m, p.prob)}</b>
+          </>
+        ) : (
+          "Pocos datos"
+        )}
+      </div>
+      <div className="ends">
+        <Mark m={m} {...favorites} />
+        <ChevronRight size={17} />
+      </div>
+    </article>
+  );
+}
+function Board({ page, events, saved, toggle, go }) {
+  const [league, setLeague] = state(""),
+    [date, setDate] = state(""),
+    [market, setMarket] = state(-1),
+    [limit, setLimit] = state(15);
+  const scheduled = events.filter((m) => m.status === "pre");
+  const all =
+    page === 2
+      ? events.filter((m) => saved.includes(m.id))
+      : page === 0
+        ? scheduled
+        : events;
+  const byLeague = all.filter((m) => !league || league === m.l);
+  const dates = [...new Set(byLeague.map((m) => key(m.date)))];
+  let rows = byLeague.filter((m) => !date || key(m.date) === date);
+  if (page === 1)
+    rows = rows
+      .filter((m) => enough(m) && canPredict(m) && openMarket(m, market))
+      .sort(
+        (a, b) =>
+          Math.floor((Date.parse(a.date) - Date.now()) / 604800000) -
+            Math.floor((Date.parse(b.date) - Date.now()) / 604800000) ||
+          pick(b, market).prob - pick(a, market).prob,
+      );
+  function reset() {
+    setLimit(15);
+    setDate("");
+    setLeague("");
+    setMarket(-1);
+  }
+  return (
+    <>
+      {page === 0 && (
+        <LiveRail
+          matches={events.filter(
+            (m) => active(m) && (!league || league === m.l),
+          )}
+        />
+      )}
+      {page === 0 && scheduled.length > 0 && (
+        <div className="lead">
+          <Feature events={scheduled} />
+          <Picks go={go} events={scheduled} />
+        </div>
+      )}
+      <section className={"board " + (page === 0 ? "" : "solo")}>
+        <div className="boardhead">
+          <h1>{["Próximos partidos", "Pronósticos", "Favoritos"][page]}</h1>
+          <div className="filters">
+            <Menu
+              label={date ? longDay(date + "T12:00") : "Todas las fechas"}
+              active={!!date}
+              icon={<CalendarDays size={16} />}
+            >
+              {["", ...dates].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => {
+                    setLimit(15);
+                    setDate(d);
+                  }}
+                >
+                  {d ? longDay(d + "T12:00") : "Todas las fechas"}
+                  {date === d && <Check size={15} />}
+                </button>
+              ))}
+            </Menu>
+            <Menu
+              label={market === -1 ? "Mercados" : markets[market]}
+              active={market !== -1}
+              icon={<ListFilter size={17} />}
+            >
+              {["Mejor pronóstico", ...markets].map((v, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    setLimit(15);
+                    setMarket(i - 1);
+                  }}
+                >
+                  {v}
+                  {market === i - 1 && <Check size={15} />}
+                </button>
+              ))}
+            </Menu>
+          </div>
+        </div>
+        {page === 1 && (
+          <p className="muted">
+            Ordenados por probabilidad en bloques de siete días. Elige un
+            mercado para comparar los partidos.
+          </p>
+        )}
+        <div className="chips">
+          {["", ...Object.keys(comps)].map((id) => (
+            <button
+              key={id}
+              className={league === id ? "selected" : ""}
+              onClick={() => {
+                setLeague(id);
+                setDate("");
+                setLimit(15);
+              }}
+            >
+              {id ? (
+                <League id={id} size={20} />
+              ) : (
+                <>
+                  <LayoutGrid size={16} />
+                  Todas
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+        {rows.length ? (
+          <>
+            <div className="card table">
+              <div className="thead row">
+                <span>Hora</span>
+                <span>Partido</span>
+                <div className="odds">
+                  <span>1</span>
+                  <span>X</span>
+                  <span>2</span>
+                </div>
+                <span>Pronóstico</span>
+              </div>
+              {rows.slice(0, limit).map((m) => (
+                <div className="entry" key={m.id}>
+                  <div className="leagueicon" title={comps[m.l]}>
+                    <Logo id={m.l} size={20} />
+                  </div>
+                  <FixtureRow {...{ m, page, saved, toggle, market }} />
+                </div>
+              ))}
+            </div>
+            {rows.length > limit && (
+              <button className="more" onClick={() => setLimit(limit + 15)}>
+                Ver más partidos <ChevronDown size={16} />
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="card empty">
+            <Star size={30} />
+            <h2>
+              {page === 2 && !all.length
+                ? "Aún no tienes favoritos"
+                : "Sin partidos para mostrar"}
+            </h2>
+            <p>
+              {page === 2 && !all.length
+                ? "Marca una estrella para guardar tus próximos partidos en este dispositivo."
+                : "Prueba con otra competición o fecha."}
+            </p>
+            <button
+              className="primary"
+              onClick={() => {
+                reset();
+                if (!all.length) go(0);
+              }}
+            >
+              Ver todos los partidos
+            </button>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+const outcome = (g, t) => {
+  const n = (g.hg - g.ag) * (g.h === t ? 1 : -1);
+  return n > 0 ? "V" : n === 0 ? "E" : "D";
+};
+function Form({ s }) {
+  return (
+    <div className="form">
+      {s.form.map((g) => (
+        <span
+          className={outcome(g, s.team)}
+          key={g.id}
+          title={
+            day(g.date) +
+            " · " +
+            teamName(g.h) +
+            " " +
+            g.hg +
+            "–" +
+            g.ag +
+            " " +
+            teamName(g.a)
+          }
+        >
+          {outcome(g, s.team)}
+        </span>
+      ))}
+    </div>
+  );
+}
+function Club({ t }) {
+  return (
+    <h3 className="club">
+      <Logo id={t} size={29} />
+      {teamName(t)}
+    </h3>
+  );
+}
+const outdated = (m) =>
+  !!m.live &&
+  m.status === "in" &&
+  Date.now() - Date.parse(m.live.checked) > 95000;
+const active = (m) => m.status === "in" && m.live;
+const canPredict = (m) =>
+  m.status === "pre"
+    ? Date.parse(m.date) > Date.now()
+    : !!active(m) && m.live.available && !outdated(m);
+const openMarket = (m, k) =>
+  !m.live ||
+  !(
+    ([3, 6].includes(k) && m.hg > 0 && m.ag > 0) ||
+    ([4, 5].includes(k) && m.hg + m.ag >= 3)
+  );
+const shownPct = (m, v) =>
+  m.live && v === 100 ? ">99%" : m.live && v === 0 ? "<1%" : pct(v);
+function ranking(m) {
+  if (!enough(m) || !canPredict(m)) return [];
+  const groups = [
+    ["Resultado final", [0, 1, 2]],
+    ["Ambos equipos", [3, 6]],
+    ["Goles totales", [4, 5]],
+  ];
+  const candidates = groups.flatMap(([group, options]) =>
+    options
+      .filter((k) => openMarket(m, k))
+      .map((k) => ({ ...pick(m, k), group })),
+  );
+  if (active(m)) {
+    // Do not repeat an outcome already covered by total goals or BTTS.
+    if (m.hg + m.ag !== 2) {
+      candidates.push(
+        {
+          k: 7,
+          label: "Al menos un gol más",
+          prob: m.extra,
+          group: "Tiempo restante",
+        },
+        {
+          k: 8,
+          label: "Sin más goles",
+          prob: 100 - m.extra,
+          group: "Tiempo restante",
+        },
+      );
+    }
+    for (const [i, v] of [m.homeMore, m.awayMore].entries()) {
+      if ((i === 0 ? m.hg : m.ag) === 0 && (i === 0 ? m.ag : m.hg) > 0)
+        continue;
+      const team = short(i === 0 ? m.h : m.a);
+      candidates.push(
+        {
+          k: 9 + i * 2,
+          label: "Marca " + team,
+          group: team + " · Desde ahora",
+          prob: v,
+        },
+        {
+          k: 10 + i * 2,
+          label: team + " no marca más",
+          group: team + " · Desde ahora",
+          prob: 100 - v,
+        },
+      );
+    }
+  }
+  // Every selected market must still hold for at least one common final score.
+  // The grid checks compatibility only. Probabilities come from the model.
+  const h = m.hg || 0,
+    a = m.ag || 0,
+    limit = Math.abs(h - a) + 4;
+  let possible = [];
+  for (let x = 0; x <= limit; x++)
+    for (let y = 0; y <= limit; y++) {
+      const f = h + x,
+        b = a + y;
+      possible.push([
+        f > b,
+        f === b,
+        f < b,
+        f * b > 0,
+        f + b >= 3,
+        f + b < 3,
+        f * b === 0,
+        x + y > 0,
+        x + y === 0,
+        x > 0,
+        x === 0,
+        y > 0,
+        y === 0,
+      ]);
+    }
+  const ranked = [];
+  for (const option of candidates.sort((a, b) => b.prob - a.prob)) {
+    if (ranked.some((p) => p.group === option.group)) continue;
+    const keep = possible.filter((row) => row[option.k]);
+    if (!keep.length) continue;
+    possible = keep;
+    ranked.push(option);
+    if (ranked.length === 3) break;
+  }
+  return ranked;
+}
+function TopMarkets({ m }) {
+  const top = ranking(m);
+  if (!top.length) return null;
+  return (
+    <div className="ranking">
+      <h2>
+        <Zap size={21} />
+        {m.live ? "Top de apuestas en vivo" : "Top de apuestas"}
+      </h2>
+      <div className="rankList">
+        {top.map((p, index) => {
+          const delta =
+            m.live && p.k < 7 ? p.prob - values(m.live.pre)[p.k] : null;
+          return (
+            <div className="rank" key={p.k}>
+              <span className="place">{index + 1}</span>
+              <div className="choice">
+                <strong>{p.label}</strong>
+                <small>
+                  {p.group}
+                  {delta != null && delta !== 0 && (
+                    <em className={delta < 0 ? "minus" : ""}>
+                      {" "}
+                      · {delta > 0 ? "+" : ""}
+                      {delta} pp vs. previa
+                    </em>
+                  )}
+                </small>
+              </div>
+              <strong className="rate">{shownPct(m, p.prob)}</strong>
+            </div>
+          );
+        })}
+      </div>
+      <small>Una opción por mercado · Los porcentajes son individuales.</small>
+    </div>
+  );
+}
+function Face({ id, name, num }) {
+  const [failed, fail] = state(false);
+  return (
+    <div className="face">
+      {id && !failed ? (
+        <img
+          src={"/api/portrait/" + id}
+          alt={name}
+          onError={() => fail(true)}
+        />
+      ) : (
+        <UserRound size={28} />
+      )}
+      <b>{num}</b>
+    </div>
+  );
+}
+function LiveBadge({ m }) {
+  if (m.status === "post")
+    return <span className="liveBadge ended">Final</span>;
+  return (
+    <span className={"liveBadge " + (outdated(m) ? "ended" : "")}>
+      <i />
+      {outdated(m) ? "Sin actualizar" : m.live?.label || "En juego"}
+    </span>
+  );
+}
+function LiveRail({ matches }) {
+  if (!matches.length) return null;
+  return (
+    <section className="rail">
+      <h2>
+        <Radio size={20} />
+        En vivo <small>{matches.length}</small>
+      </h2>
+      <div className="liveCards">
+        {matches.map((m) => (
+          <button key={m.id} className="liveCard card" onClick={() => open(m)}>
+            <div className="spaced">
+              <League id={m.l} size={16} />
+              <LiveBadge m={m} />
+            </div>
+            {[m.h, m.a].map((t, i) => (
+              <div className="liveTeam" key={t}>
+                <Logo id={t} size={24} />
+                {teamName(t)}
+                <b>{m.live.score[i]}</b>
+              </div>
+            ))}
+            <div className="spaced liveLink">
+              Estadísticas y pronósticos <ArrowRight size={15} />
+            </div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+function MatchStats({ m }) {
+  const labels = {
+    possessionPct: "Posesión",
+    totalShots: "Tiros",
+    shotsOnTarget: "Tiros a puerta",
+    wonCorners: "Córners",
+    yellowCards: "Amarillas",
+    redCards: "Rojas",
+    foulsCommitted: "Faltas",
+    saves: "Paradas",
+    totalPasses: "Pases",
+    offsides: "Fueras de juego",
+  };
+  const entries = Object.entries(labels).filter(([k]) =>
+    m.live.stats.some((t) => t[k] != null),
+  );
+  return (
+    <div className="card padded comparison liveStats">
+      <div className="spaced">
+        <h2>
+          <ChartColumnIncreasing size={20} />
+          Estadísticas del partido
+        </h2>
+        <LiveBadge m={m} />
+      </div>
+      <div className="spaced">
+        {[m.h, m.a].map((t) => (
+          <Club key={t} t={t} />
+        ))}
+      </div>
+      {!entries.length && (
+        <p>ESPN aún no ha publicado las estadísticas del encuentro.</p>
+      )}
+      {entries.map(([k, label]) => {
+        const [a, b] = m.live.stats.map((s) => s[k]);
+        const show = (n) =>
+          n == null ? "—" : n + (k === "possessionPct" ? "%" : "");
+        return (
+          <div className="metric" key={k}>
+            <div className="spaced">
+              <b>{show(a)}</b>
+              {label}
+              <b>{show(b)}</b>
+            </div>
+            <div className="bar">
+              {a != null && b != null && a + b > 0 && (
+                <>
+                  <div style={{ width: (100 * a) / (a + b) + "%" }} />
+                  <div style={{ flex: 1 }} />
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function LiveNote({ m }) {
+  return (
+    <p className="liveNote">
+      {m.status === "post"
+        ? "Marcador final. Los pronósticos del partido están cerrados."
+        : outdated(m)
+          ? "Se interrumpió la actualización. Las estimaciones están en pausa."
+          : !m.live.available
+            ? "Pronósticos en pausa. Solo se calculan con un minuto confirmado antes del 90′."
+            : !enough(m)
+              ? "Faltan partidos previos para calcular porcentajes."
+              : null}
+    </p>
+  );
+}
+function LiveView({ m, help }) {
+  return (
+    <div className="columns inGame">
+      <MatchStats m={m} />
+      <div>
+        <section className="card padded">
+          {canPredict(m) && enough(m) ? (
+            <>
+              <TopMarkets m={m} />
+              <div className="remaining">
+                <h3>Lo que queda del partido</h3>
+                {[
+                  "Al menos un gol más",
+                  "Marca " + short(m.h),
+                  "Marca " + short(m.a),
+                ].map((name, i) => (
+                  <div key={name} className="spaced">
+                    {name}
+                    <b>{shownPct(m, [m.extra, m.homeMore, m.awayMore][i])}</b>
+                  </div>
+                ))}
+              </div>
+              <button className="textbtn" onClick={help}>
+                <Info size={16} />
+                Cómo se actualizan los porcentajes
+              </button>
+            </>
+          ) : (
+            <LiveNote m={m} />
+          )}
+        </section>
+        {m.live.moments.length > 0 && (
+          <section className="card padded gap incidents">
+            <h2>
+              <Clock3 size={19} />
+              Momentos del partido
+            </h2>
+            {m.live.moments.map((evt, i) => (
+              <div key={i}>
+                <b>{evt.clock}</b>
+                {evt.team && teams[evt.team] ? (
+                  <Logo id={evt.team} size={21} />
+                ) : (
+                  <Shield size={19} />
+                )}
+                <span>{evt.name}</span>
+                <small>{evt.label}</small>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Overview({ m, sides, help }) {
+  if (!m.live && !canPredict(m))
+    return (
+      <div className="card padded">
+        Esperando confirmación del marcador de ESPN.
+      </div>
+    );
+  if (m.live && !canPredict(m))
+    return (
+      <div className="card padded">
+        <LiveNote m={m} />
+      </div>
+    );
+
+  if (!enough(m))
+    return (
+      <div className="card padded">
+        Se requieren tres encuentros de cada equipo en esta competición para
+        mostrar un pronóstico.
+      </div>
+    );
+  const bars = [...m.p];
+  const data = [3, 4, 5, 6];
+  return (
+    <div className="columns">
+      <div className="card padded">
+        <h2>
+          <ChartNoAxesCombined />
+          Resultado del partido
+        </h2>
+        <div className="percentages">
+          {["1 · Local", "X · Empate", "2 · Visitante"].map((label, i) => (
+            <div key={label}>
+              <small>{label}</small>
+              <strong>{shownPct(m, bars[i])}</strong>
+            </div>
+          ))}
+        </div>
+        <div className="bar">
+          {bars.map((p, i) => (
+            <div key={i} style={{ width: p + "%" }} />
+          ))}
+        </div>
+        <div className="metrics">
+          {data.map((k) => (
+            <div key={k}>
+              {markets[k]}
+              <b>{openMarket(m, k) ? shownPct(m, values(m)[k]) : "Resuelto"}</b>
+            </div>
+          ))}
+        </div>
+        <button className="textbtn" onClick={help}>
+          <Info size={16} /> Cómo se calculan los porcentajes
+        </button>
+      </div>
+      <div className="card padded insight">
+        <TopMarkets m={m} />
+        {m.live ? (
+          <p>
+            Para el tiempo restante se estiman {m.goals[0].toFixed(2)} goles de{" "}
+            {short(m.h)} y {m.goals[1].toFixed(2)} de {short(m.a)}. Los cambios
+            se expresan en puntos porcentuales (pp) respecto a la previa.
+          </p>
+        ) : (
+          <p>
+            El modelo estima {m.goals[0].toFixed(2)} goles para {teamName(m.h)}{" "}
+            y {m.goals[1].toFixed(2)} para {teamName(m.a)}, con {m.samples[0]} y{" "}
+            {m.samples[1]} partidos previos en {comps[m.l]}, respectivamente.
+          </p>
+        )}
+        <h3>Forma reciente</h3>
+        {sides.map((s) => (
+          <div key={s.team} className="formrow">
+            <Club t={s.team} />
+            <Form s={s} />
+          </div>
+        ))}
+        <small>
+          Del más reciente al más antiguo · V victoria, E empate, D derrota.
+        </small>
+      </div>
+    </div>
+  );
+}
+function Stats({ sides, h2h, m }) {
+  const labels = {
+    gf: "Goles a favor",
+    ga: "Goles en contra",
+    possessionPct: "Posesión (%)",
+    totalShots: "Tiros",
+    shotsOnTarget: "Tiros a puerta",
+    wonCorners: "Córners",
+    totalPasses: "Pases",
+    saves: "Paradas",
+    foulsCommitted: "Faltas",
+    yellowCards: "Tarjetas amarillas",
+  };
+  return (
+    <>
+      {m.live && (
+        <div className="statsNow">
+          <MatchStats m={m} />
+        </div>
+      )}
+      <div className="card padded comparison">
+        <h2>
+          <ChartColumnIncreasing />
+          Promedios por partido
+        </h2>
+        <p>
+          Últimos cinco partidos disponibles de cada club en esta competición.
+        </p>
+        <div className="spaced">
+          {sides.map((s) => (
+            <Club t={s.team} key={s.team} />
+          ))}
+        </div>
+        {Object.entries(labels).map(([k, label]) => {
+          const [a, b] = sides.map((s) => s.metrics[k]);
+          return (
+            <div key={k} className="metric">
+              <div className="spaced">
+                <b>{a ?? "—"}</b>
+                {label}
+                <b>{b ?? "—"}</b>
+              </div>
+              <div className="bar">
+                <div style={{ width: ((100 * a) / (a + b) || 50) + "%" }} />
+                <div style={{ flex: 1 }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="columns gap">
+        {sides.map((s) => (
+          <div className="card padded" key={s.team}>
+            <Club t={s.team} />
+            <Games games={s.form} />
+          </div>
+        ))}
+      </div>
+      <div className="card padded gap">
+        <h2>Enfrentamientos directos</h2>
+        <Games games={h2h} />
+      </div>
+    </>
+  );
+}
+function Games({ games }) {
+  return games.length ? (
+    games.map((g) => (
+      <div className="game" key={g.id}>
+        <small>{new Date(g.date).toLocaleDateString("es-ES")}</small>
+        <span>{short(g.h)}</span>
+        <b>
+          {g.hg} – {g.ag}
+        </b>
+        <span>{short(g.a)}</span>
+      </div>
+    ))
+  ) : (
+    <p>Sin encuentros en el historial disponible.</p>
+  );
+}
+// ESPN lists positions by role. formationPlace numbers are not spatial coordinates.
+const roleOrder = {
+  "4-2-3-1": "3124679508",
+  "3-4-2-1": "2136457908",
+  "3-4-3": "2136457980",
+  "5-3-2": "4213568790",
+  "4-4-2": "3124756890",
+  "4-4-1-1": "3124756809",
+  "3-5-2": "2137465890",
+  "4-3-2-1": "3124657908",
+  "4-1-3-2": "4125376890",
+  "4-3-3": "3124657980",
+  "3-1-4-2": "2134756890",
+  "4-1-4-1": "4125386790",
+  "5-4-1": "4213586790",
+  "3-4-1-2": "2137458690",
+  "4-5-1": "3124857690",
+  "4-1-2-1-2": "4125378690",
+  "3-5-1-1": "2137465809",
+  "3-2-4-1": "2134569078",
+  "4-2-2-2": "3124569078",
+};
+function Lineups({ sides }) {
+  return (
+    <div className="columns">
+      {sides.map((s) => {
+        const { lineup: l, confirmed, reference: r } = s;
+        const roster = (l?.players || []).filter((p) => p[3]);
+        const order = roleOrder[l?.shape];
+        const players =
+          order && roster.length === 11
+            ? [roster[0], ...Array.from(order, (n) => roster[Number(n) || 10])]
+            : roster;
+        const lines = [1, ...(l?.shape || "").split("-").map(Number)];
+        const valid =
+          players.length === 11 && lines.reduce((a, b) => a + b) === 11;
+        let start = 0;
+        return (
+          <div key={s.team} className="card padded">
+            <div className="spaced">
+              <Club t={s.team} />
+              <b className="green">{l?.shape}</b>
+            </div>
+            {!l ? (
+              <p>Alineación pendiente de publicación.</p>
+            ) : (
+              <>
+                <p>
+                  {confirmed ? (
+                    "Once publicado por ESPN"
+                  ) : (
+                    <>
+                      Último once, {day(r.date)} ante{" "}
+                      {short(r.h === s.team ? r.a : r.h)}.{" "}
+                      <b>Sin confirmar para este partido.</b>
+                    </>
+                  )}
+                </p>
+                {valid ? (
+                  <div className="pitch">
+                    {lines.map((n, i) => (
+                      <div className="line" key={i}>
+                        {players
+                          .slice(start, (start += n))
+                          .map(([id, name, num]) => (
+                            <div className="player" title={name} key={id}>
+                              <Face
+                                key={s.faces?.[id] || id}
+                                id={s.faces?.[id]}
+                                name={name}
+                                num={num}
+                              />
+                              <span>{name.split(" ").slice(-1)}</span>
+                            </div>
+                          ))}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                <details className="squad" open={!valid}>
+                  <summary>
+                    Nombres completos <ChevronDown size={16} />
+                  </summary>
+                  {players.map((p) => (
+                    <div key={p[0]}>
+                      {p[2]} · {p[1]}
+                    </div>
+                  ))}
+                </details>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function Scorers({ sides, m }) {
+  return (
+    <>
+      <div className="columns">
+        {sides.map((s) => (
+          <div className="card padded" key={s.team}>
+            <Club t={s.team} />
+            <p>
+              {comps[m.l]} · {s.coverage} partidos del equipo con ficha{" "}
+              {m.live && " · Datos previos al encuentro"}
+            </p>
+            <div className="scorers">
+              <div>
+                <span>Jugador</span>
+                <span>PJ</span>
+                <span>Goles</span>
+                <span>Últ. 5</span>
+                <span>Tiros</span>
+                <span>Marca</span>
+              </div>
+              {s.players.map((p) => (
+                <div key={p.name}>
+                  <strong>{p.name}</strong>
+                  <span>{p.games}</span>
+                  <b>{p.goals}</b>
+                  <span>{p.recent}</span>
+                  <span>{p.shots}</span>
+                  <b className="green">
+                    {p.chance != null && enough(m) ? pct(p.chance) : "—"}
+                  </b>
+                </div>
+              ))}
+            </div>
+            {!s.players.length && <p>Sin datos individuales disponibles.</p>}
+          </div>
+        ))}
+      </div>
+      <div className="card padded gap">
+        <h3>Probabilidad de marcar si juega {m.live && " · Previa"}</h3>
+        {m.live && (
+          <p>
+            Las estimaciones de jugadores se calcularon antes del inicio. No
+            reflejan goles ni cambios de este partido.
+          </p>
+        )}
+        <p>
+          «Últ. 5» cuenta goles en los últimos cinco partidos del equipo.
+          «Marca» estima al menos un gol si participa. Usamos goles por
+          aparición, suavizados con cuatro apariciones a 0,12 goles cada una, y
+          ajustamos por los goles previstos para el equipo. No considera
+          minutos, lesiones ni titularidad. El guion indica menos de tres
+          apariciones, ausencia en los tres últimos encuentros o datos
+          insuficientes.
+        </p>
+      </div>
+    </>
+  );
+}
+const shapeRows = (s) =>
+  Object.entries(s.shapes)
+    .map(([shape, [w, d, l, f, a]]) => ({
+      shape,
+      w,
+      d,
+      l,
+      f,
+      a,
+      n: w + d + l,
+      pts: (3 * w + d) / (w + d + l),
+    }))
+    .sort((a, b) => b.n - a.n);
+function Coaches({ sides }) {
+  const main = sides.map((s) => shapeRows(s)[0]);
+  const best = main[0]?.pts > main[1]?.pts ? 0 : 1;
+  return (
+    <>
+      <div className="columns">
+        {sides.map((s) => {
+          const c = s.coach,
+            r = c?.record;
+          return (
+            <div key={s.team} className="card padded coach">
+              <Club t={s.team} />
+              <h2>{c?.name || "Técnico sin confirmar"}</h2>
+              <p>
+                {c && c.source !== "Plantilla" ? c.source + " · " : ""}
+                {r
+                  ? comps[
+                      {
+                        47: "eng.1",
+                        87: "esp.1",
+                        54: "ger.1",
+                        55: "ita.1",
+                        42: "uefa.champions",
+                      }[r.leagueId]
+                    ] +
+                    " " +
+                    r.season +
+                    " · " +
+                    r.win +
+                    " V · " +
+                    r.draw +
+                    " E · " +
+                    r.loss +
+                    " D"
+                  : "Sin balance individual en estas ligas"}
+              </p>
+              <h3>Sistemas del equipo</h3>
+              <div className="scorers tactics">
+                <div>
+                  <span>Formación</span>
+                  <span>PJ</span>
+                  <span>V</span>
+                  <span>E</span>
+                  <span>D</span>
+                  <span>Pts/PJ</span>
+                </div>
+                {shapeRows(s).map((v) => (
+                  <div key={v.shape}>
+                    <b>{v.shape}</b>
+                    <span>{v.n}</span>
+                    <span>{v.w}</span>
+                    <span>{v.d}</span>
+                    <span>{v.l}</span>
+                    <b className="green">{v.pts.toFixed(2)}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="card padded gap">
+        <h2>
+          <ClipboardList />
+          Comparación táctica
+        </h2>
+        {main.every((v) => v?.n >= 3) ? (
+          <p>
+            {main
+              .map(
+                (v, i) =>
+                  teamName(sides[i].team) +
+                  " ha usado el " +
+                  v.shape +
+                  " en " +
+                  v.n +
+                  " partidos, con " +
+                  v.f +
+                  " goles a favor y " +
+                  v.a +
+                  " en contra. ",
+              )
+              .join("")}
+            {main[0].pts === main[1].pts
+              ? "Los dos sistemas más usados tienen el mismo promedio de puntos."
+              : teamName(sides[best].team) +
+                " obtiene más puntos por partido con su sistema habitual (" +
+                main[best].pts.toFixed(2) +
+                " frente a " +
+                main[1 - best].pts.toFixed(2) +
+                ")."}{" "}
+          </p>
+        ) : (
+          <p>Faltan partidos para comparar ambos sistemas habituales.</p>
+        )}
+        <p>
+          Las formaciones corresponden al club en esta competición, incluso si
+          cambió de entrenador. El balance individual indica la liga que
+          registra FotMob. V, E y D representan victorias, empates y derrotas.
+          Los resultados dependen también de los rivales y de los jugadores
+          disponibles. No prueban la superioridad de una táctica.
+        </p>
+      </div>
+    </>
+  );
+}
+const sections = [
+  "Pronósticos",
+  "Alineaciones",
+  "Estadísticas",
+  "Goleadores",
+  "Entrenadores",
+];
+const contents = [Overview, Lineups, Stats, Scorers, Coaches];
+function Detail({ m, back, help, ...props }) {
+  const [tab, set] = state(m.live ? -1 : 0),
+    [details, load] = state(),
+    [err, error] = state(false);
+  effect(() => {
+    let stale = false;
+    async function update() {
+      try {
+        let r = await fetch("/api/fixtures/" + m.id);
+        if (!r.ok) throw Error();
+        let d = await r.json();
+        if (!stale) {
+          load(d);
+          error(false);
+        }
+      } catch {
+        if (!stale) error(true);
+      }
+    }
+    update();
+    let timer = setInterval(update, m.live ? 45000 : 90000);
+    return () => {
+      stale = true;
+      clearInterval(timer);
+    };
+  }, [m.id, m.status]);
+  const wasLive = ref(!!m.live);
+  effect(() => {
+    if (!wasLive.current && m.live && tab === 0) set(-1);
+    if (!m.live && tab === -1) set(0);
+    wasLive.current = !!m.live;
+  }, [!!m.live]);
+  const Content = tab === -1 && m.live ? LiveView : contents[Math.max(0, tab)];
+  return (
+    <section className="detail">
+      <div className="spaced back">
+        <button onClick={back}>
+          <ArrowLeft size={18} />
+          Volver
+        </button>
+        <Mark m={m} {...props} />
+      </div>
+      <div className="hero smallhero">
+        <League id={m.l} size={21} />
+        <div className="versus">
+          <div className="crest">
+            <Logo id={m.h} size={76} />
+            <strong>{teamName(m.h)}</strong>
+          </div>
+          <div className="kick">
+            {m.live ? (
+              <>
+                <b className="score">{m.live.score.join(" – ")}</b>
+                <LiveBadge m={m} />
+              </>
+            ) : (
+              <>
+                <b>{time(m)}</b>
+                <span>{longDay(m.date)}</span>
+              </>
+            )}
+          </div>
+          <div className="crest">
+            <Logo id={m.a} size={76} />
+            <strong>{teamName(m.a)}</strong>
+          </div>
+        </div>
+        {m.stadium && (
+          <span className="stadium">
+            <MapPin size={14} />
+            {m.stadium}
+          </span>
+        )}
+      </div>
+      {m.live && (
+        <div className="freshness" aria-live="polite">
+          {outdated(m)
+            ? "Sin conexión al directo · Último dato"
+            : "ESPN · Última consulta"}{" "}
+          {new Date(m.live.checked).toLocaleTimeString("es-ES")}{" "}
+          {m.status === "in" ? " · Puede haber retrasos" : ""}
+        </div>
+      )}
+      <div className="subnav">
+        {m.live && (
+          <button
+            className={tab === -1 ? "current" : ""}
+            onClick={() => set(-1)}
+          >
+            <Radio size={16} />
+            {m.status === "post" ? "Resumen" : "En vivo"}
+          </button>
+        )}
+        {sections.map((v, i) => (
+          <button
+            key={v}
+            className={tab === i ? "current" : ""}
+            onClick={() => set(i)}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      {err && !details && tab !== -1 ? (
+        <div className="card padded">
+          No se pudo actualizar la ficha.{" "}
+          <button className="textbtn" onClick={() => location.reload()}>
+            Reintentar
+          </button>
+        </div>
+      ) : details || tab === -1 ? (
+        <Content {...details} m={m} help={help} />
+      ) : (
+        <p>Consultando la ficha…</p>
+      )}
+    </section>
+  );
+}
+function App() {
+  const [data, load] = state(),
+    [err, error] = state(false),
+    [page, setPage] = state(0),
+    [modal, setModal] = state(""),
+    [route, setRoute] = state(location.hash),
+    [saved, save] = state(() => {
+      try {
+        return JSON.parse(localStorage.pulso || "[]");
+      } catch {
+        return [];
+      }
+    });
+  const scroll = ref(0),
+    fromList = ref(false);
+  effect(() => {
+    let alive = true,
+      fetching = false;
+    async function update() {
+      if (fetching) return;
+      fetching = true;
+      try {
+        let r = await fetch("/api/fixtures", {
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!r.ok) throw Error();
+        let d = await r.json();
+        if (alive) {
+          teams = d.teams;
+          load(d);
+          error(false);
+        }
+      } catch {
+        if (alive) {
+          error(true);
+          load((last) => (last ? { ...last } : last));
+        }
+      } finally {
+        fetching = false;
+      }
+    }
+    update();
+    const timer = setInterval(update, 20000);
+    window.addEventListener("focus", update);
+    function keys(e) {
+      if (e.key === "/" && !document.querySelector("dialog")) {
+        e.preventDefault();
+        setModal("search");
+      }
+    }
+    function change() {
+      if (location.hash && !document.querySelector(".detail")) {
+        scroll.current = window.scrollY;
+        fromList.current = true;
+      }
+      setRoute(location.hash);
+      requestAnimationFrame(() =>
+        window.scrollTo(0, location.hash ? 0 : scroll.current),
+      );
+    }
+    window.addEventListener("hashchange", change);
+    window.addEventListener("keydown", keys);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", update);
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("keydown", keys);
+    };
+  }, []);
+  const go = (i) => {
+    if (location.hash) {
+      history.pushState(null, "", location.pathname);
+      setRoute("");
+    }
+    setPage(i);
+    window.scrollTo(0, 0);
+  };
+  const close = () => setModal("");
+  const help = () => setModal("help");
+  const toggle = (id) => {
+    const next = saved.includes(id)
+      ? saved.filter((k) => k !== id)
+      : [...saved, id];
+    save(next);
+    try {
+      localStorage.pulso = JSON.stringify(next);
+    } catch {}
+  };
+  const props = { saved, toggle, go, page, help };
+  if (!data)
+    return (
+      <main className="wrap loading">
+        {err ? (
+          <button onClick={() => location.reload()}>
+            No se pudo cargar la agenda. Reintentar
+          </button>
+        ) : (
+          "Cargando partidos…"
+        )}
+      </main>
+    );
+  const events = data.events.filter(
+    (m) =>
+      active(m) ||
+      (m.status === "pre" && Date.parse(m.date) > Date.now() - 600000),
+  );
+  const current = data.events.find((m) => route === "#partido/" + m.id);
+  return (
+    <>
+      <Header {...props} search={() => setModal("search")} />
+      <main className="wrap">
+        {(err || Date.now() - Date.parse(data.updated) > 3 * 3600000) && (
+          <p className="warning">
+            La agenda puede estar desactualizada. Última consulta el{" "}
+            {new Date(data.updated).toLocaleString("es-ES")}.
+          </p>
+        )}
+        <div hidden={!!route}>
+          <Board key={page} {...props} events={events} />
+        </div>
+        {route &&
+          (current ? (
+            <Detail
+              key={current.id}
+              m={current}
+              {...props}
+              back={() => {
+                if (fromList.current) {
+                  history.pushState(null, "", location.pathname);
+                  setRoute("");
+                  requestAnimationFrame(() =>
+                    window.scrollTo(0, scroll.current),
+                  );
+                } else go(page);
+              }}
+            />
+          ) : (
+            <div className="empty">
+              <p>Este partido ya no está en la agenda.</p>
+              <button className="primary" onClick={() => go(0)}>
+                Ver próximos partidos
+              </button>
+            </div>
+          ))}
+        <footer>
+          <span>Datos de ESPN y FotMob · Horarios locales · +18</span>
+          <button onClick={help}>
+            <Info size={15} />
+            Probabilidades estimadas, sin garantía de acierto
+          </button>
+        </footer>
+      </main>
+      {modal === "help" && <About close={close} data={data} />}
+      {modal === "search" && <SearchBox events={events} close={close} />}
+    </>
+  );
+}
+createRoot(document.querySelector("#root")).render(<App />);

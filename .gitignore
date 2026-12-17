@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.tmp
+.ruff_cache/
+
+data/*.log*
+
+.env
+.env.*
+dist/
+data/portraits/
