@@ -1,6 +1,7 @@
 """Refresh the five calendars, recent team sheets and coaching staff."""
 
 from pathlib import Path
+from prices import quotes
 import datetime as dt, json, time, urllib.request as http, concurrent.futures as cf
 
 BASE = Path(__file__).resolve().parent
@@ -69,6 +70,10 @@ def calendar():
                     status=st["state"],
                     timeValid=c.get("timeValid", True),
                 )
+                if st["state"] == "pre":
+                    offer = quotes(c.get("odds"), today.isoformat())
+                    if offer:
+                        match["offer"] = offer
                 for t in c["competitors"]:
                     team = t["team"]
                     i = t["id"]

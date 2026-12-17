@@ -28,11 +28,14 @@ import {
   Radio,
   Clock3,
   UserRound,
+  Calculator,
   ClipboardList,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import { MarketTools, MarketButton, Countdown } from "./MarketTools";
+import "./markets.css";
 
 const comps = {
   "eng.1": "Premier League",
@@ -262,6 +265,25 @@ function About({ close, data }) {
         Una cifra alta no garantiza que ocurra. Sin comparar las cuotas, tampoco
         indica si una apuesta tiene valor.
       </p>
+      <h3>Cuenta atrás y cuotas</h3>
+      <p>
+        El reloj de cada liga indica el tiempo hasta su siguiente encuentro. Las
+        horas se calculan con el reloj de tu dispositivo. Cuando el horario está
+        por confirmar, omitimos la cuenta atrás.
+      </p>
+      <p>
+        Al tocar un porcentaje puedes introducir un importe en tu moneda y una
+        cuota decimal. Si existe una cuota previa de DraftKings publicada en
+        ESPN, la convertimos a decimal y mostramos la hora de consulta.
+        Verifícala antes de usarla. En directo debes introducirla manualmente.
+      </p>
+      <p>
+        El cobro si aciertas es el importe multiplicado por la cuota. La
+        ganancia neta descuenta el importe inicial, sin comisiones ni impuestos.
+        La probabilidad implícita es 100 dividido entre la cuota, sin ajustar el
+        margen de la casa. La cuota teórica se obtiene dividiendo 100 entre el
+        porcentaje de Pulso y sirve para simular.
+      </p>
       <h3>Modelo de goles</h3>
       <p>
         Usamos las medias de goles de locales y visitantes de la competición y
@@ -407,9 +429,13 @@ function SearchBox({ close, events }) {
           <Logo id={m.a} size={22} />
           <b>{full(m)}</b>
           <small>
-            {active(m)
-              ? m.live.label + " · " + m.live.score.join("–")
-              : day(m.date)}
+            {active(m) ? (
+              m.live.label + " · " + m.live.score.join("–")
+            ) : (
+              <>
+                {day(m.date)} <Countdown match={m} />
+              </>
+            )}
           </small>
           <ChevronRight size={15} />
         </button>
@@ -483,6 +509,7 @@ function Feature({ events }) {
               <div key="time" className="kick">
                 <b>{time(m)}</b>
                 <span>{longDay(m.date)}</span>
+                <Countdown match={m} />
               </div>
             ),
           )}
@@ -561,18 +588,22 @@ function Picks({ events, go }) {
         Pronósticos destacados
       </h2>
       <div className="picklist">
-        {picks.map(({ m, prob, label }) => (
-          <button className="pick" key={m.id} onClick={() => open(m)}>
-            <span className="pair">
-              <Logo id={m.h} size={27} />
-              <Logo id={m.a} size={27} />
-            </span>
-            <span className="picktext">
-              <strong>{label}</strong>
-              <small>{full(m)}</small>
-            </span>
-            <Ring n={prob} />
-          </button>
+        {picks.map(({ m, prob, label, k }) => (
+          <div className="pick" key={m.id}>
+            <button className="matchLink" onClick={() => open(m)}>
+              <span className="pair">
+                <Logo id={m.h} size={27} />
+                <Logo id={m.a} size={27} />
+              </span>
+              <span className="picktext">
+                <strong>{label}</strong>
+                <small>{full(m)}</small>
+              </span>
+            </button>
+            <MarketButton m={m} p={{ k, prob, label }}>
+              <Ring n={prob} />
+            </MarketButton>
+          </div>
         ))}
         {!picks.length && (
           <p>Faltan partidos previos para calcular los destacados.</p>
@@ -623,6 +654,7 @@ function FixtureRow({ m, page, market, ...favorites }) {
         <small className={m.live ? "green" : ""}>
           {m.live?.label || when(m.date)}
         </small>
+        <Countdown match={m} />
       </div>
       <button className="duel" aria-label={"Analizar " + full(m)}>
         <span>
@@ -637,12 +669,23 @@ function FixtureRow({ m, page, market, ...favorites }) {
       </button>
       <div className="odds">
         {m.p.map((v, i) => (
-          <span key={i} className={v === Math.max(...m.p) ? "highest" : ""}>
+          <MarketButton
+            m={m}
+            p={pick(m, i)}
+            disabled={!enough(m) || !canPredict(m)}
+            key={i}
+            className={v === Math.max(...m.p) ? "highest" : ""}
+          >
             {enough(m) && canPredict(m) ? shownPct(m, v) : "—"}
-          </span>
+          </MarketButton>
         ))}
       </div>
-      <div className="prediction">
+      <MarketButton
+        className="prediction"
+        m={m}
+        p={p}
+        disabled={!enough(m) || !canPredict(m) || !openMarket(m, p.k)}
+      >
         {!canPredict(m) ? (
           "En espera"
         ) : !openMarket(m, market) ? (
@@ -655,7 +698,7 @@ function FixtureRow({ m, page, market, ...favorites }) {
         ) : (
           "Pocos datos"
         )}
-      </div>
+      </MarketButton>
       <div className="ends">
         <Mark m={m} {...favorites} />
         <ChevronRight size={17} />
@@ -768,7 +811,18 @@ function Board({ page, events, saved, toggle, go }) {
               }}
             >
               {id ? (
-                <League id={id} size={20} />
+                <>
+                  <Logo id={id} size={22} />
+                  <span className="chipText">
+                    {comps[id]}
+                    <Countdown
+                      league
+                      match={scheduled.find(
+                        (m) => m.l === id && Date.parse(m.date) > Date.now(),
+                      )}
+                    />
+                  </span>
+                </>
               ) : (
                 <>
                   <LayoutGrid size={16} />
@@ -789,7 +843,9 @@ function Board({ page, events, saved, toggle, go }) {
                   <span>X</span>
                   <span>2</span>
                 </div>
-                <span>Pronóstico</span>
+                <span className="predictTitle">
+                  Pronóstico <Calculator size={13} />
+                </span>
               </div>
               {rows.slice(0, limit).map((m) => (
                 <div className="entry" key={m.id}>
@@ -989,7 +1045,7 @@ function TopMarkets({ m }) {
           const delta =
             m.live && p.k < 7 ? p.prob - values(m.live.pre)[p.k] : null;
           return (
-            <div className="rank" key={p.k}>
+            <MarketButton m={m} p={p} className="rank" key={p.k}>
               <span className="place">{index + 1}</span>
               <div className="choice">
                 <strong>{p.label}</strong>
@@ -1005,11 +1061,12 @@ function TopMarkets({ m }) {
                 </small>
               </div>
               <strong className="rate">{shownPct(m, p.prob)}</strong>
-            </div>
+              <Calculator size={15} />
+            </MarketButton>
           );
         })}
       </div>
-      <small>Una opción por mercado · Los porcentajes son individuales.</small>
+      <small>Toca una opción para calcular el cobro y la ganancia neta.</small>
     </div>
   );
 }
@@ -1160,10 +1217,19 @@ function LiveView({ m, help }) {
                   "Marca " + short(m.h),
                   "Marca " + short(m.a),
                 ].map((name, i) => (
-                  <div key={name} className="spaced">
+                  <MarketButton
+                    key={name}
+                    m={m}
+                    p={{
+                      k: [7, 9, 11][i],
+                      label: name,
+                      prob: [m.extra, m.homeMore, m.awayMore][i],
+                    }}
+                    className="spaced"
+                  >
                     {name}
                     <b>{shownPct(m, [m.extra, m.homeMore, m.awayMore][i])}</b>
-                  </div>
+                  </MarketButton>
                 ))}
               </div>
               <button className="textbtn" onClick={help}>
@@ -1230,12 +1296,21 @@ function Overview({ m, sides, help }) {
           <ChartNoAxesCombined />
           Resultado del partido
         </h2>
+        <div className="quoteLegend">
+          <Calculator size={14} />
+          Selecciona un mercado para calcular
+          {m.offer &&
+          !m.live &&
+          Date.now() - Date.parse(m.offer.checked) < 3600000
+            ? " · Cuotas de " + m.offer.source
+            : ""}
+        </div>
         <div className="percentages">
           {["1 · Local", "X · Empate", "2 · Visitante"].map((label, i) => (
-            <div key={label}>
+            <MarketButton key={label} m={m} p={pick(m, i)} showPrice>
               <small>{label}</small>
               <strong>{shownPct(m, bars[i])}</strong>
-            </div>
+            </MarketButton>
           ))}
         </div>
         <div className="bar">
@@ -1245,10 +1320,16 @@ function Overview({ m, sides, help }) {
         </div>
         <div className="metrics">
           {data.map((k) => (
-            <div key={k}>
+            <MarketButton
+              key={k}
+              m={m}
+              p={pick(m, k)}
+              disabled={!openMarket(m, k)}
+              showPrice
+            >
               {markets[k]}
               <b>{openMarket(m, k) ? shownPct(m, values(m)[k]) : "Resuelto"}</b>
-            </div>
+            </MarketButton>
           ))}
         </div>
         <button className="textbtn" onClick={help}>
@@ -1490,7 +1571,24 @@ function Scorers({ sides, m }) {
                   <span>{p.recent}</span>
                   <span>{p.shots}</span>
                   <b className="green">
-                    {p.chance != null && enough(m) ? pct(p.chance) : "—"}
+                    {p.chance != null && enough(m) ? (
+                      m.live ? (
+                        pct(p.chance)
+                      ) : (
+                        <MarketButton
+                          m={m}
+                          p={{
+                            k: "player-" + p.name,
+                            label: "Marca " + p.name + " si juega",
+                            prob: p.chance,
+                          }}
+                        >
+                          {pct(p.chance)}
+                        </MarketButton>
+                      )
+                    ) : (
+                      "—"
+                    )}
                   </b>
                 </div>
               ))}
@@ -1706,6 +1804,7 @@ function Detail({ m, back, help, ...props }) {
               <>
                 <b>{time(m)}</b>
                 <span>{longDay(m.date)}</span>
+                <Countdown match={m} />
               </>
             )}
           </div>
@@ -1874,7 +1973,15 @@ function App() {
   );
   const current = data.events.find((m) => route === "#partido/" + m.id);
   return (
-    <>
+    <MarketTools
+      page={page}
+      route={route}
+      events={data.events}
+      describe={full}
+      values={values}
+      canPredict={canPredict}
+      openMarket={openMarket}
+    >
       <Header {...props} search={() => setModal("search")} />
       <main className="wrap">
         {(err || Date.now() - Date.parse(data.updated) > 3 * 3600000) && (
@@ -1920,7 +2027,7 @@ function App() {
       </main>
       {modal === "help" && <About close={close} data={data} />}
       {modal === "search" && <SearchBox events={events} close={close} />}
-    </>
+    </MarketTools>
   );
 }
 createRoot(document.querySelector("#root")).render(<App />);

@@ -1,0 +1,336 @@
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 550;
+  color: #b5c2d1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kick .countdown {
+  color: var(--lime);
+  font-size: 12px;
+}
+.when {
+  gap: 3px;
+}
+.when .countdown {
+  color: #bfd7a3;
+}
+.chips button {
+  height: 50px;
+  border-radius: 14px;
+  gap: 10px;
+}
+.chipText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.chipText .countdown {
+  color: var(--muted);
+}
+.selected .countdown {
+  color: #354723;
+}
+.pick,
+.matchLink {
+  display: flex;
+  align-items: center;
+}
+.matchLink {
+  gap: inherit;
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+}
+.pick .marketBtn {
+  border-radius: 50%;
+}
+.pick .marketBtn:hover {
+  background: #beff6010;
+  box-shadow: 0 0 0 3px #beff6030;
+}
+.marketBtn {
+  font-variant-numeric: tabular-nums;
+}
+.marketBtn:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+.marketBtn:not(:disabled):hover,
+.fixture .odds button:hover:not(:disabled) {
+  color: var(--lime);
+  background: #283526;
+}
+.fixture .odds button {
+  gap: 0;
+  flex-direction: column;
+  border: 1px solid transparent;
+}
+.fixture .odds button:hover:not(:disabled) {
+  border-color: #87b64b;
+}
+.predictTitle svg {
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.prediction {
+  border-radius: 7px;
+  padding: 8px 2px;
+  text-align: left;
+}
+.quoteLegend {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 16px;
+}
+.percentages {
+  gap: 9px;
+  margin-top: 15px;
+}
+.percentages .marketBtn {
+  padding: 12px 4px;
+  flex: 1;
+  background: #1c2026;
+  border-radius: 10px;
+  border: 1px solid #2c3037;
+}
+.quoted {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 650;
+  color: #d2dce9;
+  font-size: 12px;
+  min-width: 47px;
+  min-height: 24px;
+  border-radius: 6px;
+  background: #292f39;
+}
+.metrics .marketBtn,
+.rank,
+.remaining button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+}
+.metrics .marketBtn b,
+.remaining button b {
+  margin-left: auto;
+}
+.inGame .remaining button {
+  padding: 6px 0;
+}
+.metrics .marketBtn {
+  gap: 12px;
+}
+.columns:not(.inGame) > .card:has(.percentages) .metrics > button {
+  padding: 14px 1px;
+}
+.rank svg {
+  color: #9faaba;
+}
+.rank:hover svg {
+  color: var(--lime);
+}
+.ticket {
+  background: #181c21;
+  position: fixed;
+  z-index: 30;
+  bottom: 22px;
+  right: 22px;
+  width: min(350px, calc(100vw - 24px));
+  border: 1px solid #39424b;
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow:
+    0 15px 60px #0009,
+    0 3px 8px #0005;
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.ticket h2 {
+  font-size: 17px;
+}
+.ticket .square {
+  width: 27px;
+  height: 27px;
+}
+.pickSummary {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.pickSummary .spaced {
+  margin-top: 5px;
+  font-size: 15px;
+  gap: 9px;
+}
+.ticketInputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 17px;
+}
+.ticketInputs label {
+  font-size: 12px;
+  color: #bec6d1;
+  min-width: 0;
+}
+.ticketInputs input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px 12px;
+  background: #0f1216;
+  border: 1px solid #343b45;
+  color: white;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.ticketInputs input:focus {
+  outline: none;
+  border-color: var(--lime);
+}
+.quoteInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 11px;
+  color: #b2bbca;
+}
+.quoteInfo button {
+  color: var(--lime);
+  padding: 4px 7px;
+}
+.invalid {
+  color: #ffb3a5;
+  font-size: 12px;
+}
+.ticketStats {
+  font-size: 13px;
+  color: #c6cdd6;
+  margin: 9px 0 15px;
+}
+.ticketStats .spaced + .spaced {
+  margin-top: 10px;
+}
+.ticketStats button {
+  color: var(--lime);
+  font-size: 12px;
+}
+.returns {
+  border-radius: 11px;
+  background: #242f24;
+  padding: 13px;
+  margin: 12px 0 10px;
+  font-size: 13px;
+}
+.returns .spaced + .spaced {
+  margin-top: 7px;
+  color: var(--lime);
+}
+.returns b {
+  font-size: 15px;
+}
+.ticket > small {
+  font-size: 11px;
+  line-height: 1.5;
+  display: block;
+}
+@media (min-width: 541px) and (max-width: 780px) {
+  .pick {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .matchLink {
+    flex-direction: column;
+    align-items: start;
+  }
+  .pick .marketBtn {
+    position: absolute;
+    right: 9px;
+    top: 6px;
+  }
+  .pick .ring {
+    position: relative;
+    inset: auto;
+  }
+}
+@media (max-width: 780px) {
+  .chips button {
+    padding: 0 12px;
+    gap: 7px;
+    height: 46px;
+  }
+  .chips .countdown {
+    font-size: 10px;
+  }
+  .when .countdown {
+    font-size: 10px;
+  }
+  .when .countdown svg {
+    display: none;
+  }
+  .prediction {
+    padding: 2px;
+  }
+  .ticket {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .kick .countdown {
+    font-size: 10px;
+  }
+  .kick .countdown svg {
+    display: none;
+  }
+  .when .countdown {
+    letter-spacing: -0.45px;
+    font-size: 9px;
+  }
+  .quoteLegend {
+    font-size: 11px;
+  }
+  .percentages {
+    gap: 5px;
+  }
+  .percentages small {
+    font-size: 11px;
+  }
+  .percentages strong {
+    font-size: 21px;
+  }
+  .rank {
+    gap: 7px;
+  }
+  .metrics .marketBtn {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .ticket {
+    padding: 15px 16px;
+  }
+  .pickSummary {
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .ticketInputs {
+    margin-top: 12px;
+  }
+}

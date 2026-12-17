@@ -1,0 +1,46 @@
+from unittest import TestCase
+from prices import decimal_price, quotes
+
+
+class TestPrices(TestCase):
+    def test_conversion(self):
+        self.assertEqual(decimal_price("+250"), 3.50)
+        self.assertEqual(decimal_price("-200"), 1.50)
+        self.assertEqual(decimal_price(-105), 1.95)
+        for value in [0, "-", "", None, "NaN", 50]:
+            self.assertIsNone(decimal_price(value))
+
+    def test_markets(self):
+        offer = dict(
+            provider={"name": "DraftKings"},
+            moneyline={
+                "home": {"close": {"odds": "+105"}},
+                "away": {"open": {"odds": "-100"}},
+                "draw": {"close": {"odds": "+280"}},
+            },
+            total={
+                "over": {"close": {"odds": "-110", "line": "o2.5"}},
+                "under": {"close": {"odds": "-120", "line": "u3.5"}},
+            },
+        )
+        self.assertEqual(
+            quotes([offer], "today"),
+            dict(
+                source="DraftKings",
+                prices={"0": 2.05, "1": 3.8, "4": 1.91},
+                checked="today",
+            ),
+        )
+        self.assertIsNone(quotes([], "today"))
+        self.assertIsNone(
+            quotes(
+                [
+                    {
+                        "provider": {"name": "DraftKings"},
+                        "overUnder": 3.5,
+                        "total": {"over": {"close": {"odds": "+100"}}},
+                    }
+                ],
+                "today",
+            )
+        )

@@ -1,10 +1,62 @@
 # Pulso
 
-Agenda y análisis de fútbol en español para LaLiga, Bundesliga, Premier League, Serie A y Champions League. React con Vite y API de solo lectura en Python. Los favoritos se guardan en el navegador.
+Pulso reúne la agenda, la forma de los clubes y los pronósticos de LaLiga, Bundesliga, Premier League, Serie A y Champions League. La interfaz está en español y adapta los horarios a la zona del dispositivo.
 
-## Ejecución
+## Cómo usarlo
 
-Con Python 3.11+ y la carpeta dist incluida basta con ejecutar `python3 server.py`. El servidor escucha en el puerto 3000 o el que indique la variable PORT. Para recompilar con Node 22.12 o posterior, usa `npm ci` y `npm run build`. Para probar el modelo, usa `npm test`.
+1. **Partidos.** El reloj de cada competición indica cuánto falta para su siguiente encuentro. Cada fila y cada ficha tienen su propia cuenta atrás en horas y minutos. Si el proveedor todavía no confirma la hora, aparece «Por definir». El reloj se revisa cada cinco segundos y al volver a la ventana.
+2. **Pronósticos.** Filtra por fecha, liga y mercado. La columna 1 corresponde al local, X al empate y 2 al visitante. Los porcentajes pertenecen al modelo de Pulso. El top muestra hasta tres selecciones compatibles de mercados diferentes. Son probabilidades individuales y pueden estar correlacionadas.
+3. **Análisis.** Abre la ficha pulsando los equipos. Puedes consultar los onces, promedios, resultados recientes, enfrentamientos directos, goleadores y entrenadores. Se distingue el último once del once publicado para el partido. Las cifras de cada formación se calculan para el club, que puede haber cambiado de entrenador.
+4. **En vivo.** Cuando se detecta un partido en juego aparecen el minuto, el marcador, los principales eventos y las estadísticas acumuladas. Los pronósticos cambian con el juego. Las estimaciones de goleadores permanecen identificadas como previas.
+5. **Favoritos.** La estrella guarda el encuentro en el almacenamiento local del navegador. Los favoritos no se sincronizan entre dispositivos.
+
+## Calculadora de cuotas
+
+Toca un porcentaje en la agenda, un círculo en destacados, una opción del top o un mercado en la ficha. Aparece un panel en la esquina inferior derecha. Escribe un importe en tu moneda y una cuota decimal. Se admiten coma y punto. El panel conserva el importe al cambiar la selección durante la sesión. Se cierra con la X o la tecla Esc. Los cálculos se ejecutan en el navegador. Pulso no recibe dinero ni coloca apuestas.
+
+| Dato | Cómo se calcula | Ejemplo |
+|---|---|---|
+| Importe | Cantidad introducida | 100 |
+| Cuota decimal | Precio de la selección | 1,85 |
+| Cobro si aciertas | Importe × cuota | 185 |
+| Ganancia neta si aciertas | Cobro − importe | 85 |
+| Pérdida si fallas | Importe completo | 100 |
+| Probabilidad implícita | 100 ÷ cuota | 54,05 % |
+| Cuota teórica de Pulso | 100 ÷ probabilidad estimada en porcentaje | 2,00 para 50 % |
+
+Los cobros se redondean a céntimos. No se incluyen impuestos, comisiones, promociones ni devoluciones. La probabilidad implícita no descuenta el margen de la casa. Una probabilidad alta no asegura que la apuesta resulte rentable.
+
+Las cuotas previas llegan desde el marcador de ESPN cuando está disponible el precio de DraftKings. La conversión de cuota americana a decimal es `1 + precio/100` para precios positivos y `1 + 100/abs(precio)` para negativos. Solo se toma la línea más reciente publicada, con una antigüedad máxima de una hora desde la consulta. Para los totales de 2,5 se descartan líneas de 1,5 o 3,5. Los precios pueden cambiar antes del siguiente refresco.
+
+Los mercados sin precio, incluidos los individuales y los de directo, permiten escribir una cuota manual o simular con la cuota teórica. La calculadora identifica el origen. Cuando cambia el marcador o se cierra el mercado, vuelve a seleccionar la opción para evitar calcular con una situación anterior.
+
+## Ejecución local
+
+Se necesitan Python 3.11 o posterior, Node.js 22.12 o posterior y npm. El servidor usa la biblioteca estándar de Python. Desde una terminal con acceso al repositorio privado, ejecuta los siguientes comandos.
+
+```sh
+git clone https://github.com/frank-poma/pulso-football.git
+cd pulso-football
+npm ci
+npm test
+npm run build
+npm start
+```
+
+Abre [Pulso local](http://localhost:3000). La variable PORT permite elegir otro puerto. Después de cambiar la interfaz vuelve a compilarla. La carpeta dist, las dependencias, los registros del servidor, los archivos de entorno y la caché de retratos quedan fuera de Git. El servidor descarga los retratos al solicitarlos y muestra una silueta cuando no consigue una coincidencia fiable. La agenda y las fichas iniciales sí se incluyen para poder arrancar sin esperar al proveedor.
+
+## Cómo está construido
+
+| Componente | Responsabilidad |
+|---|---|
+| `main.jsx`, `style.css` | Interfaz en React, agenda, filtros, favoritos, análisis y campos tácticos. Vite compila la aplicación y Lucide aporta los iconos. |
+| `MarketTools.jsx`, `markets.css`, `calculation.js` | Reloj compartido, controles de mercado, conversión de entradas y cálculo del cobro. |
+| `server.py` | API HTTP, publicación de la interfaz, refresco en segundo plano y lectura de datos locales. |
+| `sync.py`, `prices.py` | Descarga de calendarios y resúmenes de ESPN. Normalización de resultados, cuotas y estadísticas. |
+| `coaches.py`, `portraits.py` | Técnicos y plantillas de FotMob. Enlace de jugadores con sus retratos. |
+| `model.py` | Predicción previa, estadísticas de cada ficha y prueba retrospectiva. |
+| `live.py` | Detección del estado del partido, minuto, eventos y predicciones para el tiempo restante. |
+| `test_*.py`, `calculation.test.js` | Pruebas del modelo, integridad de la muestra, transiciones en vivo, cuotas y cuentas atrás. |
 
 ## Fuentes y actualización
 

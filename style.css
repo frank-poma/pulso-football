@@ -370,7 +370,7 @@ footer {
 .when,
 .picktext,
 .player,
-.percentages > div {
+.percentages > button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -687,12 +687,12 @@ summary::-webkit-details-marker {
   justify-content: center;
   padding: 0 4px;
 }
-.odds span {
+.odds :is(span, button) {
   flex: 1;
   text-align: center;
   max-width: 72px;
 }
-.fixture .odds span {
+.fixture .odds button {
   font-size: 13px;
   font-weight: 620;
   letter-spacing: -0.1px;
@@ -839,7 +839,7 @@ dialog::backdrop {
 }
 .percentages,
 .bar,
-.metrics > div,
+.metrics > button,
 .line {
   display: flex;
   justify-content: space-between;
@@ -847,7 +847,7 @@ dialog::backdrop {
 .percentages {
   margin: 26px 0 12px;
 }
-.percentages > div {
+.percentages > button {
   gap: 7px;
 }
 .percentages strong {
@@ -871,7 +871,7 @@ dialog::backdrop {
 .metrics {
   margin: 24px 0 6px;
 }
-.metrics > div {
+.metrics > button {
   padding: 15px 0;
   border-top: 1px solid var(--line);
 }
@@ -1317,21 +1317,21 @@ dialog::backdrop {
     justify-content: flex-end;
     padding: 0;
   }
-  .fixture .odds span {
+  .fixture .odds button {
     font-size: 12px;
     padding: 7px 0;
   }
-  .fixture .odds span:before {
+  .fixture .odds button:before {
     display: block;
     color: #9ea5b1;
     font-size: 10px;
     margin-bottom: 4px;
     content: "1";
   }
-  .fixture .odds span:nth-child(2):before {
+  .fixture .odds button:nth-child(2):before {
     content: "X";
   }
-  .fixture .odds span:last-child:before {
+  .fixture .odds button:last-child:before {
     content: "2";
   }
   .duel {
@@ -1521,7 +1521,7 @@ dialog::backdrop {
     gap: 6px;
     min-height: 26px;
   }
-  .fixture .odds span {
+  .fixture .odds button {
     font-size: 11px;
   }
   .mark {
@@ -1793,7 +1793,7 @@ dialog::backdrop {
 .insight > h3 {
   margin: 18px 0 8px;
 }
-.columns:not(.inGame) > .card:has(.percentages) .metrics > div {
+.columns:not(.inGame) > .card:has(.percentages) .metrics > button {
   padding: 20px 0;
 }
 .metrics b {
