@@ -48,3 +48,46 @@ class TestModel(unittest.TestCase):
         if validation:
             for item in validation["rows"]:
                 self.assertLessEqual(item["hits"], validation["total"])
+
+
+class ShotModelTests(unittest.TestCase):
+    def setUp(self):
+        self.games = [
+            dict(
+                id=str(i),
+                h="1",
+                a="2",
+                l="eng.1",
+                season=2026,
+                date=f"2026-01-{i:02}",
+                status="post",
+                hg=1,
+                ag=1,
+            )
+            for i in range(1, 18)
+        ]
+        self.db = {"events": self.games}
+        self.history = {
+            g["id"]: {
+                "1": {"stats": {"totalShots": 12, "shotsOnTarget": 4 if i < 10 else 8}}
+            }
+            for i, g in enumerate(self.games)
+        }
+
+    def test_norms_and_future(self):
+        current = self.games[-2]
+        model = Model(self.db, self.history)
+        pred = model.predict(current)
+        self.assertNotEqual(pred, model.predict(current, use_shots=False))
+        for g in self.games[-2:]:
+            self.history[g["id"]]["1"]["stats"]["shotsOnTarget"] = 0
+        self.assertEqual(pred, Model(self.db, self.history).predict(current))
+        early = self.games[9]
+        self.assertEqual(model.predict(early), model.predict(early, use_shots=False))
+
+    def test_comparison(self):
+        comparison = Model(self.db, self.history).backtest(2026)["comparison"]
+        for k in ("baseline", "current"):
+            self.assertEqual(len(comparison[k]), 4)
+            self.assertTrue(0 <= comparison[k][0] <= 2)
+            self.assertTrue(all(0 <= v <= 1 for v in comparison[k][1:]))

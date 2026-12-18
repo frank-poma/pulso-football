@@ -1,4 +1,4 @@
-"""Independent Poisson scoring model. All inputs precede the fixture."""
+"""Shot and goal strength model with independent Poisson scorelines. All inputs precede the fixture."""
 
 from math import exp, factorial
 from collections import defaultdict
@@ -40,7 +40,21 @@ def probabilities(x, y, home_goals=0, away_goals=0):
 
 
 class Model:
-    def __init__(self, db):
+    def __init__(self, db, history=None):
+        self.shots = {}
+        for game, sides in (history or {}).items():
+            for team, side in sides.items():
+                stats = side.get("stats", {})
+                try:
+                    total, on_target = (
+                        float(stats["totalShots"]),
+                        float(stats["shotsOnTarget"]),
+                    )
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if 0 <= on_target <= total <= 100:
+                    self.shots[game, team] = (total, on_target)
+
         self.games = defaultdict(list)
         self.leagues = defaultdict(list)
         for m in db["events"][::-1]:
@@ -57,12 +71,36 @@ class Model:
             if e["date"] < m["date"] and e["l"] == m["l"] and e["season"] == m["season"]
         ]
 
-    def predict(self, m):
+    def predict(self, m, use_shots=True):
         matches = [a for a in self.leagues[m["l"]] if a["date"] < m["date"]][:300]
         h, a = [
             (sum(g[key] for g in matches) + 25 * prior) / (len(matches) + 25)
             for key, prior in [("hg", 1.55), ("ag", 1.25)]
         ]
+
+        # Compare shot production to prior home/away averages for this competition.
+        norms = {}
+        for side, rate in [("h", h), ("a", a)] if use_shots else []:
+            attempts = [
+                self.shots[g["id"], g[side]]
+                for g in matches
+                if (g["id"], g[side]) in self.shots
+            ]
+            if len(attempts) >= 10:
+                totals, targets = map(sum, zip(*attempts))
+                if totals and targets:
+                    norms[side] = (
+                        rate * len(attempts) * 0.3 / totals,
+                        rate * len(attempts) * 0.7 / targets,
+                    )
+
+        def production(g, side):
+            goals = g[side + "g"]
+            shots = self.shots.get((g["id"], g[side]))
+            if not shots or side not in norms:
+                return goals
+            proxy = sum(x * w for x, w in zip(shots, norms[side]))
+            return 0.5 * goals + 0.5 * proxy
 
         def strength(side):
             games = self.previous(m, m[side])[:15]
@@ -70,7 +108,8 @@ class Model:
             for n, g in enumerate(games):
                 home = g["h"] == m[side]
                 w = 0.95**n * (1.25 if home == (side == "h") else 0.8)
-                gf, ga = score(g, m[side])
+                gf = production(g, "h" if home else "a")
+                ga = production(g, "a" if home else "h")
                 attack += gf * w
                 defense += ga * w
                 ex_for += (h if home else a) * w
@@ -187,6 +226,8 @@ class Model:
     def backtest(self, season):
         """Walk forward through completed matches. No later scores enter predict()."""
         records = []
+        errors = {"baseline": [], "current": []}
+
         for games in self.leagues.values():
             for m in games:
                 if m["season"] != season:
@@ -204,6 +245,20 @@ class Model:
                     x + y <= 2,
                     x * y == 0,
                 ]
+                for method, forecast in [
+                    ("baseline", self.predict(m, use_shots=False)),
+                    ("current", pred),
+                ]:
+                    ps = forecast["p"] + [forecast["btts"], forecast["over"]]
+                    err = [(v / 100 - outcome) ** 2 for v, outcome in zip(ps, actual)]
+                    errors[method].append(
+                        (
+                            sum(err[:3]),
+                            err[3],
+                            err[4],
+                            int(actual[ps[:3].index(max(ps[:3]))]),
+                        )
+                    )
                 b, o = pred["btts"], pred["over"]
                 estimates = pred["p"] + [b, o, 100 - o, 100 - b]
                 idx = estimates.index(max(estimates))
@@ -216,6 +271,10 @@ class Model:
         return dict(
             total=len(records),
             season=season,
+            comparison={
+                method: [round(mean(column), 5) for column in zip(*rows)]
+                for method, rows in errors.items()
+            },
             rows=[
                 dict(
                     expected=round(mean(x for x, y in group), 1),

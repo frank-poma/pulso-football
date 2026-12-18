@@ -10,6 +10,10 @@ import React, {
 import {
   Clock3,
   Calculator,
+  Layers,
+  CircleDot,
+  Banknote,
+  ChartNoAxesCombined,
   X,
   RotateCcw,
   Ticket,
@@ -357,6 +361,13 @@ export function MarketTools({
     : payout != null
       ? payout - stakeTotal
       : null;
+  const estimated =
+    ok &&
+    (multi || legs.length === 1) &&
+    legs.length === groups.length &&
+    legs.every((l) => l.prob > 0 && l.prob < 100)
+      ? legs.reduce((p, l) => (p * l.prob) / 100, 100)
+      : null;
   const clear = () => {
     setItems([]);
     setMode("auto");
@@ -390,7 +401,9 @@ export function MarketTools({
             <aside className="ticket" role="dialog" aria-label="Mi boleto">
               <div className="ticketTop spaced">
                 <h2>
-                  <Ticket size={21} />
+                  <i className="ticketMark">
+                    <Ticket size={20} />
+                  </i>
                   Mi boleto <span>{legs.length}</span>
                 </h2>
                 <div>
@@ -417,6 +430,7 @@ export function MarketTools({
                     aria-pressed={multi === !!i}
                     onClick={() => setMode(i ? "combo" : "single")}
                   >
+                    {i ? <Layers size={15} /> : <CircleDot size={15} />}
                     {label}
                   </button>
                 ))}
@@ -424,7 +438,25 @@ export function MarketTools({
               <div className="slipScroll" ref={listRef}>
                 {groups.map((g) => (
                   <div className="betGroup" key={g.id}>
-                    <div className="betGame">{g.members[0].fixture}</div>
+                    <div className="betGame">
+                      {g.members[0].m && (
+                        <span className="slipCrests">
+                          {[g.members[0].m.h, g.members[0].m.a].map((t) => (
+                            <img
+                              key={t}
+                              alt=""
+                              src={"/logos/" + t + ".png"}
+                              width="19"
+                              height="19"
+                            />
+                          ))}
+                        </span>
+                      )}
+                      <span>{g.members[0].fixture}</span>
+                      {g.members[0].m?.live && (
+                        <small>{g.members[0].m.live.label}</small>
+                      )}
+                    </div>
                     {g.members.map((l) => (
                       <div className="leg" key={l.key}>
                         <div className="legTitle">
@@ -456,7 +488,18 @@ export function MarketTools({
                             <>
                               <div className="legPrice">
                                 <div>
-                                  <small>{l.source}</small>
+                                  <small
+                                    className={
+                                      "priceOrigin " +
+                                      (l.model
+                                        ? "theory"
+                                        : l.manual != null
+                                          ? "edited"
+                                          : "")
+                                    }
+                                  >
+                                    {l.source}
+                                  </small>
                                   {l.manual != null || l.model ? (
                                     <button
                                       onClick={() =>
@@ -559,6 +602,7 @@ export function MarketTools({
               </button>
               <div className="stakeRow">
                 <label htmlFor="importe">
+                  <Banknote size={17} />
                   {!multi && items.length > 1
                     ? "Importe por apuesta"
                     : "Importe"}
@@ -573,16 +617,56 @@ export function MarketTools({
                   onChange={(e) => setStake(e.target.value)}
                 />
               </div>
+              <div
+                className="quickStake"
+                role="group"
+                aria-label="Importes rápidos"
+              >
+                {[10, 25, 50, 100].map((value) => (
+                  <button
+                    key={value}
+                    aria-pressed={readNumber(stake) === value}
+                    onClick={() => setStake(String(value))}
+                  >
+                    {value}
+                  </button>
+                ))}
+                <button
+                  disabled={!stake}
+                  onClick={() => setStake("")}
+                  aria-label="Borrar importe"
+                >
+                  Borrar
+                </button>
+              </div>
               {stake && !stakeOK && (
                 <small className="invalid">
                   Usa un importe positivo y hasta dos decimales.
                 </small>
               )}
               <div className="ticketTotals" aria-live="polite">
-                <div className="spaced">
+                <div className="spaced ticketPrice">
                   {totalLabel}
                   <strong>{totalValue}</strong>
                 </div>
+                {estimated != null && (
+                  <div
+                    className="spaced modelLine"
+                    title={
+                      legs.length > 1
+                        ? "Supone que los resultados de los distintos partidos son independientes."
+                        : "Probabilidad del modelo"
+                    }
+                  >
+                    <span>
+                      <ChartNoAxesCombined size={14} />
+                      {legs.length > 1
+                        ? "Conjunta estimada"
+                        : "Estimación de Pulso"}
+                    </span>
+                    <b>{estimated < 0.01 ? "<0,01" : dec(estimated)}%</b>
+                  </div>
+                )}
                 {(multi || items.length === 1) && result.implied != null && (
                   <div className="spaced">
                     Probabilidad implícita
@@ -591,12 +675,18 @@ export function MarketTools({
                     </b>
                   </div>
                 )}
-                <div className="spaced">
-                  Ganancia neta<b>{display(profit)}</b>
-                </div>
                 <div className="spaced highlight">
-                  {multi ? "Cobro combinado" : "Cobro total"}
-                  <strong>{display(payout)}</strong>
+                  <div>
+                    <span>{multi ? "Cobro combinado" : "Cobro total"}</span>
+                    <strong>{display(payout)}</strong>
+                  </div>
+                  <div>
+                    <span>Ganancia neta</span>
+                    <b>
+                      {profit > 0 ? "+" : ""}
+                      {display(profit)}
+                    </b>
+                  </div>
                 </div>
               </div>
               <small className="slipHelp">

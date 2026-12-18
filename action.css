@@ -1,0 +1,290 @@
+.inGame {
+  grid-template-columns: minmax(0, 1.35fr) minmax(345px, 1fr);
+}
+.matchColumn {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.matchColumn .liveStats {
+  grid-column: 1;
+}
+
+.actionPanel {
+  overflow: hidden;
+  min-width: 0;
+  align-self: start;
+}
+.actionHead {
+  padding: 17px 19px;
+}
+.actionHead h2 {
+  font-size: 17px;
+}
+.actionState {
+  font-weight: 650;
+  font-size: 12px;
+  color: #cbd1dc;
+  background: #282e37;
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+.actionState.watching {
+  color: #ff929a;
+  background: #402027;
+}
+.actionState.watching:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ff5b6c;
+}
+.ballField {
+  position: relative;
+  background:
+    linear-gradient(#03091266, #12243344),
+    url(/stadium.jpg) center/cover;
+  isolation: isolate;
+}
+.ballField > svg {
+  width: 100%;
+  display: block;
+}
+.ballField:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  backdrop-filter: blur(2px);
+}
+.ballFlag,
+.noPoint {
+  position: absolute;
+  background: #101920ee;
+  color: white;
+  display: grid;
+  border-radius: 7px;
+  font-size: clamp(10px, 1vw, 13px);
+  box-shadow: 0 3px 16px #0005;
+  line-height: 1.3;
+  transform: translate(16px, -52%);
+  pointer-events: none;
+  overflow: hidden;
+}
+.ballFlag.flagLeft {
+  transform: translate(calc(-100% - 16px), -52%);
+}
+.ballFlag b,
+.ballFlag span {
+  padding: 4px 9px;
+}
+.ballFlag span {
+  background: var(--lime);
+  color: #13220b;
+  font-weight: 750;
+}
+.ballFlag.awayFlag span {
+  background: #a2deff;
+  color: #0c2132;
+}
+.noPoint {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 10px 14px;
+  text-align: center;
+}
+.fieldSides {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  inset: auto 7% 2.4%;
+  color: white;
+  font-size: 11px;
+  font-weight: 650;
+}
+.fieldSides span,
+.playNav,
+.playSummary,
+.actionSource,
+.replayHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.playSummary {
+  padding: 16px 19px 6px;
+  gap: 11px;
+}
+.playSummary img {
+  object-fit: contain;
+}
+.playSummary strong,
+.playSummary small {
+  display: block;
+}
+.playSummary strong {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.playSummary small {
+  font-size: 11px;
+}
+.jumpLive {
+  font-size: 12px;
+  margin-left: auto;
+  color: var(--lime);
+  gap: 5px;
+}
+.actionPanel button:disabled {
+  color: #7f8898;
+  cursor: default;
+}
+.playNav {
+  padding: 9px 14px;
+  gap: 8px;
+}
+.playNav input {
+  accent-color: var(--lime);
+  min-width: 30px;
+  flex: 1;
+  height: 5px;
+  cursor: pointer;
+}
+.playNav button {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: #272d35;
+}
+.playNav button.playEvents {
+  background: var(--lime);
+  color: #152009;
+}
+.actionSource {
+  color: #959fad;
+  font-size: 11px;
+  line-height: 1.45;
+  padding: 3px 18px 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ballGlow {
+    animation: pulseBall 1.65s ease-out infinite;
+    transform-origin: 0 0;
+  }
+  .shotMove {
+    animation: shotMotion 0.9s ease-out;
+  }
+  @keyframes pulseBall {
+    from {
+      transform: scale(0.45);
+      opacity: 0.7;
+    }
+    to {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+  }
+  @keyframes shotMotion {
+    from {
+      transform: translate(var(--dx), var(--dy));
+    }
+    to {
+      transform: translate(0, 0);
+    }
+  }
+}
+.historyGame.game {
+  grid-template-columns: auto 1fr 55px 1fr 18px;
+  width: 100%;
+  text-align: left;
+  gap: 6px;
+}
+.historyGame svg,
+.replayHint svg {
+  color: var(--lime);
+}
+.replayHint {
+  margin: 14px 0 8px;
+}
+dialog:has(.replayDialog) {
+  width: min(800px, 96vw);
+}
+.replayDialog > h2 {
+  padding-right: 28px;
+}
+.replayDialog > p {
+  font-size: 13px;
+  margin: 6px 0 16px;
+}
+@media (max-width: 780px) {
+  .matchColumn {
+    display: contents;
+  }
+  .inGame {
+    display: flex;
+  }
+  .matchColumn .actionPanel {
+    width: 100%;
+  }
+  .actionHead {
+    padding: 13px 14px;
+  }
+  .actionHead h2 {
+    font-size: 15px;
+  }
+  .playSummary {
+    padding: 13px 13px 4px;
+    gap: 7px;
+  }
+  .playNav {
+    padding: 9px 12px;
+    gap: 6px;
+  }
+  .playSummary strong,
+  .jumpLive {
+    font-size: 11px;
+  }
+  .actionSource {
+    font-size: 10px;
+    padding: 3px 12px 12px;
+  }
+  .historyGame.game {
+    grid-template-columns: auto 1fr 42px 1fr 16px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .historyGame small {
+    font-size: 10px;
+  }
+  .fieldSides {
+    font-size: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .ballFlag {
+    transform: translate(9px, -50%);
+    font-size: 9px;
+    white-space: nowrap;
+  }
+  .ballFlag.flagLeft {
+    transform: translate(calc(-100% - 9px), -50%);
+  }
+  .ballFlag b,
+  .ballFlag span {
+    padding: 2px 5px;
+  }
+  .fieldSides {
+    bottom: 1%;
+  }
+}
+.archivedGame {
+  max-width: 800px;
+  margin: 30px auto;
+}
+.archivedGame .primary {
+  margin-top: 20px;
+}

@@ -31,6 +31,7 @@ import {
   Calculator,
   ClipboardList,
   Layers,
+  CirclePlay,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
@@ -48,6 +49,7 @@ import {
 import "./markets.css";
 import "./expanded.css";
 import "./daily.css";
+import { ActionPitch, Replay } from "./ActionPitch";
 import { localDay, dayGroups, proposals } from "./daily";
 import { combined } from "./calculation";
 import { options, filterMarkets, compatible } from "./options";
@@ -265,8 +267,39 @@ function Validation({ v }) {
           </div>
         ))}
       </div>
+      {v.comparison && (
+        <>
+          <h3>Comparación de modelos</h3>
+          <p>
+            El error de Brier mide cuánto se alejan las probabilidades de los
+            resultados reales. Cuanto menor, mejor. El acierto del favorito mide
+            cuántas veces se cumplió la opción más probable del 1X2.
+          </p>
+          <div className="validation">
+            {[
+              "Mercado",
+              "Error 1X2",
+              "Error ambos anotan",
+              "Error más de 2,5",
+              "Acierto del favorito",
+            ].map((label, i) => {
+              const metric = (key) =>
+                i === 4
+                  ? format(v.comparison[key][3] * 100)
+                  : v.comparison[key][i - 1].toFixed(4).replace(".", ",");
+              return (
+                <div key={i}>
+                  <span>{label}</span>
+                  <span>{i ? metric("baseline") : "Goles"}</span>
+                  <b>{i ? metric("current") : "Goles y tiros"}</b>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
       <p>
-        La primera fila toma la opción con mayor porcentaje de los siete
+        La fila «Opción más probable» toma el porcentaje más alto de los siete
         mercados de cada partido. El resultado histórico no mide rentabilidad ni
         asegura aciertos futuros.
       </p>
@@ -339,6 +372,12 @@ function About({ close, data }) {
         de local o visitante.
       </p>
       <p>
+        Al estimar ataque y defensa combinamos goles (50 %) y volumen de tiro
+        (50 %). El índice de tiro pondera los tiros a puerta al 70 % y los
+        totales al 30 %, comparados con la media previa del torneo. Si faltan
+        datos se usan los goles.
+      </p>
+      <p>
         Ajustamos el ataque y la defensa hacia la media para moderar las
         muestras pequeñas. Dos distribuciones de Poisson independientes estiman
         los goles y las probabilidades. 1 significa victoria local, X empate y 2
@@ -346,12 +385,14 @@ function About({ close, data }) {
       </p>
       <h3>Cómo cambia el directo</h3>
       <p>
-        Cuando hay partidos en juego, el servidor consulta ESPN cada 30
+        Cuando hay partidos en juego, el servidor consulta ESPN cada 15
         segundos. El proveedor puede tener retrasos. El modelo parte del
         marcador y reduce la previsión de goles según el tiempo restante hasta
         el 90′. A partir del minuto 10 ajusta el ritmo esperado con los tiros y
         tiros a puerta disponibles. También tiene en cuenta las expulsiones
-        publicadas.
+        publicadas. El campo muestra la última jugada con coordenadas de ESPN.
+        Las líneas indican origen y destino registrados de un tiro. El minuto de
+        la jugada puede ser anterior al del marcador.
       </p>
       <p>
         Se excluyen del top los mercados resueltos. Los cambios en puntos
@@ -1412,7 +1453,7 @@ function LiveRail({ matches }) {
               </div>
             ))}
             <div className="spaced liveLink">
-              Estadísticas y pronósticos <ArrowRight size={15} />
+              Campo en vivo y pronósticos <ArrowRight size={15} />
             </div>
           </button>
         ))}
@@ -1496,7 +1537,15 @@ function LiveNote({ m }) {
 function LiveView({ m, help }) {
   return (
     <div className="columns inGame">
-      <MatchStats m={m} />
+      <div className="matchColumn">
+        <ActionPitch
+          m={m}
+          names={{ [m.h]: short(m.h), [m.a]: short(m.a) }}
+          actions={m.live.actions}
+          stale={outdated(m)}
+        />
+        <MatchStats m={m} />
+      </div>
       <div>
         <section className="card padded">
           {canPredict(m) && enough(m) ? (
@@ -1641,9 +1690,10 @@ function Overview({ m, sides, help, more }) {
           </p>
         ) : (
           <p>
-            El modelo estima {m.goals[0].toFixed(2)} goles para {teamName(m.h)}{" "}
-            y {m.goals[1].toFixed(2)} para {teamName(m.a)}, con {m.samples[0]} y{" "}
-            {m.samples[1]} partidos previos en {comps[m.l]}, respectivamente.
+            El modelo de goles y tiros estima {m.goals[0].toFixed(2)} goles para{" "}
+            {teamName(m.h)} y {m.goals[1].toFixed(2)} para {teamName(m.a)}, con{" "}
+            {m.samples[0]} y {m.samples[1]} partidos previos en {comps[m.l]},
+            respectivamente.
           </p>
         )}
         <h3>Forma reciente</h3>
@@ -1726,17 +1776,44 @@ function Stats({ sides, h2h, m }) {
   );
 }
 function Games({ games }) {
+  const [replay, show] = state(null);
   return games.length ? (
-    games.map((g) => (
-      <div className="game" key={g.id}>
-        <small>{new Date(g.date).toLocaleDateString("es-ES")}</small>
-        <span>{short(g.h)}</span>
-        <b>
-          {g.hg} – {g.ag}
-        </b>
-        <span>{short(g.a)}</span>
-      </div>
-    ))
+    <>
+      <small className="replayHint">
+        <CirclePlay size={14} /> Pulsa un partido para ver las jugadas
+      </small>
+      {games.map((g) => (
+        <button key={g.id} className="game historyGame" onClick={() => show(g)}>
+          <small>{new Date(g.date).toLocaleDateString("es-ES")}</small>
+          <span>{short(g.h)}</span>
+          <b>
+            {g.hg} – {g.ag}
+          </b>
+          <span>{short(g.a)}</span>
+          <CirclePlay size={16} />
+        </button>
+      ))}
+      {replay && (
+        <Dialog close={() => show(null)}>
+          <div className="replayDialog">
+            <h2>
+              {short(replay.h)} {replay.hg} – {replay.ag} {short(replay.a)}
+            </h2>
+            <p>
+              {comps[replay.l]} ·{" "}
+              {new Date(replay.date).toLocaleDateString("es-ES")} · Repetición
+            </p>
+            <Replay
+              game={replay}
+              names={{
+                [replay.h]: short(replay.h),
+                [replay.a]: short(replay.a),
+              }}
+            />
+          </div>
+        </Dialog>
+      )}
+    </>
   ) : (
     <p>Sin encuentros en el historial disponible.</p>
   );
@@ -2441,7 +2518,7 @@ function App() {
       }
     }
     update();
-    const timer = setInterval(update, 20000);
+    const timer = setInterval(update, 12000);
     window.addEventListener("focus", update);
     function keys(e) {
       if (e.key === "/" && !document.querySelector("dialog")) {
@@ -2557,8 +2634,16 @@ function App() {
               }}
             />
           ) : (
-            <div className="empty">
-              <p>Este partido ya no está en la agenda.</p>
+            <div className="archivedGame">
+              {/^#partido\/\d+$/.test(route) ? (
+                <Replay
+                  key={route}
+                  game={{ id: route.split("/")[1] }}
+                  clubName={short}
+                />
+              ) : (
+                <p>Este partido ya no está en la agenda.</p>
+              )}
               <button className="primary" onClick={() => go(0)}>
                 Ver próximos partidos
               </button>

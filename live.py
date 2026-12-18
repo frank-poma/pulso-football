@@ -5,6 +5,7 @@ from math import exp
 import json, datetime as dt, time, re, logging
 from sync import API, LEAGUES, get, now, parse_lineups
 from model import probabilities
+from ball import actions
 
 FIELDS = (
     "possessionPct",
@@ -165,6 +166,7 @@ def snapshot(m, board, doc, stamp):
         score=score,
         stats=stats,
         moments=moments(doc),
+        actions=actions(doc, *teams),
         checked=stamp,
         available=bool(pred),
         pre=pre,
@@ -248,6 +250,9 @@ class Tracker:
                 logging.exception("Live refresh failed")
             obj = snapshot(m, board, doc, stamp)
             if obj:
+                previous = self.results.get(i, {}).get("live", {})
+                if not obj["live"]["actions"] and previous.get("actions"):
+                    obj["live"]["actions"] = previous["actions"]
                 self.results[i] = obj
 
         with ThreadPoolExecutor(6) as pool:
@@ -283,4 +288,7 @@ class Tracker:
                 self.update(get_feed())
             except Exception:
                 logging.exception("Live refresh failed")
-            time.sleep(max(1, 30 - (time.monotonic() - start)))
+            interval = (
+                15 if any(e["status"] == "in" for e in self.results.values()) else 30
+            )
+            time.sleep(max(1, interval - (time.monotonic() - start)))

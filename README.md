@@ -20,9 +20,15 @@ El orden final depende de la probabilidad conjunta. Por ejemplo, dos resultados 
 
 Pulsa un partido para abrir su análisis o carga la propuesta completa en **Mi boleto**. Si ya tienes otras selecciones, confirma antes de sustituirlas. Si falta alguna cuota publicada, la simulación usa exclusivamente cuotas teóricas editables.
 
+## Campo y jugadas
+
+En la pestaña **En vivo** el campo sitúa el balón en la última acción con coordenadas de ESPN. Muestra su minuto, equipo y jugador cuando consta. El reloj del partido puede ir por delante de esa acción. Las flechas recorren eventos, el control de reproducción los muestra en secuencia y «Directo» vuelve al último disponible. Las coordenadas de ESPN se orientan con el local atacando hacia la derecha. En tiros con origen y destino conocidos se dibuja la conexión gráfica entre ambos puntos. No se reconstruyen trayectorias entre jugadas ni se simula la posición actual cuando faltan datos.
+
+En **Estadísticas** también se puede pulsar un resultado anterior para reproducir los eventos disponibles. El servidor consulta los partidos terminados de la agenda mediante `GET /api/actions/{id}` y guarda en memoria hasta 80 repeticiones. El enlace de un encuentro terminado abre su repetición cuando sale de la lista de directos y sigue en el calendario.
+
 ## Mi boleto
 
-Toca un porcentaje o una cuota. El boleto se abre abajo a la derecha. Puedes editar cuotas, quitar selecciones y minimizarlo con la flecha, «Añadir otra selección» o Esc. Las selecciones se conservan al navegar entre partidos hasta recargar la página o vaciar el boleto. Se admiten coma y punto. Los cálculos se ejecutan en el navegador. Pulso no recibe dinero ni coloca apuestas.
+Toca un porcentaje o una cuota. El boleto se abre abajo a la derecha. Puedes editar cuotas, quitar selecciones y minimizarlo con la flecha, «Añadir otra selección» o Esc. Las selecciones se conservan al navegar entre partidos hasta recargar la página o vaciar el boleto. Se admiten coma y punto. Los botones de importe rápido fijan el valor y «Borrar» lo vacía. El boleto distingue la probabilidad implícita de la cuota y la estimación del modelo. Solo se combinan porcentajes de partidos diferentes, suponiendo independencia. Los cálculos se ejecutan en el navegador. Pulso no recibe dinero ni coloca apuestas.
 
 - **Simple** aplica el mismo importe a cada selección y desglosa el cobro individual. El total supone que todas aciertan.
 - **Combinada** se activa automáticamente al añadir una segunda selección. Aplica un solo importe y exige acertarlas todas. Para partidos distintos multiplica las cuotas sin redondear el cobro intermedio. Con 100 a cuotas 1,85 y 2,10, la cuota combinada es 3,885. El cobro sería 388,50 y la ganancia neta 288,50.
@@ -80,6 +86,7 @@ Abre [Pulso local](http://localhost:3000). La variable PORT permite elegir otro 
 | `sync.py`, `prices.py` | Descarga de calendarios y resúmenes de ESPN. Normalización de resultados, cuotas y estadísticas. |
 | `coaches.py`, `portraits.py` | Técnicos y plantillas de FotMob. Enlace de jugadores con sus retratos. |
 | `model.py` | Predicción previa, estadísticas de cada ficha y prueba retrospectiva. |
+| `ActionPitch.jsx`, `action.css`, `ball.py` | Campo en perspectiva, reproducción y normalización de coordenadas por jugada. |
 | `live.py` | Detección del estado del partido, minuto, eventos y predicciones para el tiempo restante. |
 | `test_*.py`, `calculation.test.js` | Pruebas del modelo, integridad de la muestra, transiciones en vivo, cuotas y cuentas atrás. |
 
@@ -96,15 +103,17 @@ Son fuentes externas sin garantía de continuidad. La extracción de plantillas 
 
 El código de model.py utiliza medias de goles de local y visitante de hasta 300 partidos previos de cada competición, con una referencia inicial de 25 partidos. Para cada equipo pondera hasta 15 partidos de la temporada actual, aplica un decaimiento de 0,95 por partido y da mayor peso a la misma condición de local o visitante. Suaviza los cocientes con seis goles de referencia y eleva el producto de ataque y defensa a 0,8. Limita la media a cuatro goles por club.
 
+Cada partido previo contribuye a ataque y defensa con un 50 % de goles y un 50 % de producción de tiro. Esta última combina un 70 % de tiros a puerta y un 30 % de tiros totales, relativos a los promedios anteriores de la competición en la misma condición de local o visitante, y se convierte a la escala de goles del torneo. Si faltan tiros o existen menos de diez observaciones válidas, se usan solo goles. Los pesos son heurísticos. La sección de ayuda compara ambas versiones mediante el error de Brier para 1X2 (suma sobre tres resultados), ambos anotan y más de 2,5 goles, además de la tasa de acierto del favorito.
+
 Se calculan dos distribuciones de Poisson independientes. La web muestra probabilidades a 90 minutos y redondea 1X2 para que sume 100. El control retrospectivo excluye el propio encuentro y los posteriores, y requiere tres partidos de cada club en el torneo. No es una validación prospectiva ni una medición de beneficio. En eliminatorias, revisar si el proveedor incluye goles de la prórroga en el marcador histórico.
 
 La estimación individual es condicional a jugar y no corrige por minutos. Si faltan apariciones o no hay participación reciente aparece un guion. El historial por formación incluye todos los técnicos del club en la competición. Los sistemas se dibujan por líneas a partir de los roles publicados por ESPN. Son esquemas ilustrativos, sin seguimiento de posición en vivo.
 
 ## Directo y retratos
 
-El módulo live.py consulta el marcador diario de ESPN en las cinco competiciones y revisa cada 30 segundos los días de partido activos. Descarga también el resumen de cada encuentro en curso. El navegador consulta la agenda cada 20 segundos y al recuperar el foco. Puede haber retrasos. Los últimos datos llevan hora de consulta. Ante una interrupción superior a 95 segundos se ocultan los pronósticos. La ficha abierta permanece disponible al terminar el partido durante unas horas desde el saque inicial.
+El módulo live.py consulta el marcador diario de ESPN en las cinco competiciones y revisa los días de partido cada 15 segundos mientras hay encuentros en juego y cada 30 segundos en la ventana previa. Descarga también el resumen de cada encuentro en curso. El navegador consulta la agenda cada 12 segundos y al recuperar el foco. Puede haber retrasos. Los últimos datos llevan hora de consulta. Ante una interrupción superior a 95 segundos se ocultan los pronósticos. La ficha abierta permanece disponible al terminar el partido durante unas horas desde el saque inicial.
 
-El modelo parte de los goles ya marcados y aplica el modelo de Poisson al tiempo restante. Desde el minuto 10 modera la intensidad de acuerdo con tiros y tiros a puerta, con un ajuste adicional por diferencia de expulsiones. Son parámetros heurísticos sin calibración en vivo. Los mercados resueltos salen del ranking. El ranking ordena las opciones por probabilidad marginal y descarta combinaciones sin ningún marcador final compatible. Los porcentajes no se deben multiplicar para evaluar una combinada. Las estadísticas individuales permanecen identificadas como previas.
+El modelo parte de los goles ya marcados y aplica el modelo de Poisson al tiempo restante. Desde el minuto 10 modera la intensidad de acuerdo con tiros y tiros a puerta, con un ajuste adicional por diferencia de expulsiones. Son parámetros heurísticos sin calibración en vivo. Los mercados resueltos salen del ranking. El ranking ordena las opciones por probabilidad marginal y descarta combinaciones sin ningún marcador final compatible. Las opciones del mismo partido pueden estar correlacionadas, por lo que no se multiplican sus probabilidades. Las estadísticas individuales permanecen identificadas como previas.
 
 Los identificadores de jugador se vinculan dentro de cada club usando la plantilla de FotMob. Se verifica nombre normalizado o coincidencia parcial con el mismo dorsal. Los retratos disponibles se almacenan en data/portraits. Ante ausencia de coincidencia fiable o de un retrato descargable aparece una silueta con el dorsal. Ejecutar npm test incluye las pruebas del modelo en vivo y de las transiciones del marcador.
 

@@ -14,32 +14,46 @@
   right: 22px;
   bottom: 22px;
   z-index: 30;
-  background: #191d22;
-  border: 1px solid #3a414a;
-  border-radius: 20px;
+  background: linear-gradient(145deg, #222931 0%, #181c22 27%, #14181d 100%);
+  border: 1px solid #424b55;
   box-shadow:
-    0 20px 60px #000a,
-    0 4px 12px #0005;
+    0 16px 64px #000a,
+    0 3px 12px #0006;
   font-variant-numeric: tabular-nums;
 }
 .ticket {
-  width: min(368px, calc(100vw - 24px));
-  padding: 17px 18px;
+  width: min(390px, calc(100vw - 24px));
+  padding: 17px;
   display: flex;
   flex-direction: column;
-  max-height: min(82dvh, 740px);
+  max-height: min(90dvh, 815px);
   overflow: auto;
+  border-radius: 22px;
+  scrollbar-width: thin;
 }
 .ticketPill {
   padding: 13px 17px;
   gap: 10px;
-  border-radius: 28px;
-  font-weight: 650;
+  border-radius: 32px;
+  font-weight: 670;
 }
 .ticketPill svg:first-child,
-.ticketPill strong,
-.ticketTop svg:first-child {
+.ticketPill strong {
   color: var(--lime);
+}
+.ticketTop h2 {
+  font-size: 19px;
+  gap: 9px;
+}
+.ticketMark {
+  display: grid;
+  place-items: center;
+  background: #35422b;
+  border: 1px solid #556b39;
+  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  transform: rotate(-6deg);
 }
 .ticketPill b,
 .ticketTop h2 span {
@@ -48,11 +62,10 @@
   font:
     750 12px "Inter Variable",
     sans-serif;
+  min-width: 21px;
+  text-align: center;
   border-radius: 20px;
-  padding: 3px 7px;
-}
-.ticketTop h2 {
-  font-size: 18px;
+  padding: 3px 6px;
 }
 .ticketTop > div,
 .legTitle,
@@ -66,84 +79,110 @@
 .appearance summary,
 .roleInfo,
 .marketTabs,
-.moreMarkets {
+.moreMarkets,
+.slipCrests,
+.betGame,
+.stakeRow label,
+.modelLine span {
   display: flex;
   align-items: center;
 }
+.ticketTop > div {
+  gap: 6px;
+}
 .ticketTop > div button,
 .legTitle button {
-  width: 28px;
-  height: 28px;
-  color: #a8b0bb;
-  border-radius: 8px;
+  width: 29px;
+  height: 29px;
+  color: #b6bdc8;
+  border-radius: 9px;
+  flex-shrink: 0;
 }
-.ticketTop > div button svg {
-  color: inherit !important;
+.ticketTop > div button {
+  background: #2a3039;
 }
 .ticketTop > div button:hover,
 .legTitle button:hover {
   color: white;
-  background: #373d44;
+  background: #424956;
 }
 .betModes {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 4px;
-  border-radius: 12px;
-  background: #0e1114;
-  margin: 14px 0;
+  border-radius: 13px;
+  background: #0e1115;
+  margin: 15px 0 13px;
+  flex-shrink: 0;
 }
 .betModes button {
   font-size: 13px;
-  color: var(--muted);
+  color: #adb6c5;
   padding: 9px;
   font-weight: 650;
   border-radius: 9px;
 }
 .betModes button[aria-pressed="true"] {
-  background: #2b3239;
-  color: var(--lime);
+  background: var(--lime);
+  color: #17220d;
 }
 .slipScroll {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   min-height: 110px;
+  scrollbar-color: #49535d transparent;
 }
 .betGroup {
-  background: #101316;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 13px;
+  background: #1f252c;
+  border: 1px solid #323a43;
+  border-radius: 14px;
+  padding: 12px 13px;
 }
 .betGroup + .betGroup {
   margin-top: 9px;
 }
 .betGame {
+  gap: 8px;
+  color: #bbc5d0;
   font-size: 12px;
-  color: #a8b0bd;
-  white-space: nowrap;
+}
+.betGame > span:nth-child(2) {
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
+.betGame small {
+  margin-left: auto;
+  color: #ff8892;
+}
+.slipCrests img {
+  object-fit: contain;
+}
+.slipCrests img + img {
+  margin-left: -2px;
+}
 .legTitle {
-  margin: 4px -5px 4px 0;
-  gap: 8px;
+  gap: 6px;
+  margin: 5px -6px 4px 0;
 }
 .legTitle strong {
   font-size: 14px;
   letter-spacing: -0.2px;
+  overflow-wrap: anywhere;
 }
 .legTitle b {
-  margin-left: auto;
+  font-size: 12px;
+  background: #33442b;
   color: var(--lime);
-  font-size: 13px;
-}
-.legTitle button {
-  flex-shrink: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin-left: auto;
 }
 .leg + .leg {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid #353e48;
+  padding-top: 5px;
+  margin-top: 7px;
 }
 .legPrice,
 .stakeRow {
@@ -153,18 +192,38 @@
 }
 .legPrice > div {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
 }
 .ticket small,
 .legPrice button {
   font-size: 11px;
   line-height: 1.45;
 }
+.ticket small.priceOrigin {
+  color: #acb8c6;
+}
+.priceOrigin:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: #a1afbd;
+  vertical-align: 1px;
+}
+.priceOrigin.theory:before {
+  background: #ffcc70;
+}
+.priceOrigin.edited:before {
+  background: #92ceff;
+}
 .legPrice button,
 .addPick {
   color: var(--lime);
+  gap: 4px;
 }
 .legPrice button:hover,
 .addPick:hover {
@@ -172,14 +231,14 @@
 }
 .ticket input {
   min-width: 0;
-  width: 96px;
+  width: 92px;
   max-width: 45%;
-  background: #20252b;
-  border: 1px solid #393f48;
-  border-radius: 8px;
-  padding: 8px 11px;
-  font-size: 15px;
-  font-weight: 600;
+  background: #12161a;
+  border: 1px solid #424b54;
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 14px;
+  font-weight: 650;
   text-align: right;
 }
 .ticket input:focus {
@@ -193,22 +252,51 @@
 }
 .addPick {
   font-size: 12px;
-  font-weight: 600;
-  padding: 13px 0;
+  font-weight: 620;
+  padding: 12px 0;
   flex-shrink: 0;
 }
 .stakeRow {
-  border-top: 1px solid #30363c;
-  padding: 13px 0;
-  font-weight: 600;
+  border-top: 1px dashed #3c4650;
+  padding: 13px 0 10px;
+  font-weight: 620;
+}
+.stakeRow label {
+  gap: 8px;
+}
+.stakeRow label svg {
+  color: var(--lime);
 }
 .stakeRow input {
-  background: #0f1315;
-  width: 120px;
+  width: 135px;
+  font-size: 17px;
+}
+.quickStake {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.quickStake button {
+  border: 1px solid #353d47;
+  background: #262c34;
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 7px 0;
+  font-weight: 620;
+}
+.quickStake button[aria-pressed="true"] {
+  color: var(--lime);
+  border-color: #8aaf51;
+  background: #2c3725;
+}
+.quickStake button:disabled {
+  color: #78828d;
+  cursor: default;
 }
 .ticketTotals {
   display: grid;
-  gap: 9px;
+  gap: 7px;
   font-size: 12px;
   color: #b7bec8;
 }
@@ -217,20 +305,72 @@
   color: white;
   font-size: 13px;
 }
+.ticketPrice {
+  font-weight: 650;
+  color: #edf4fb;
+  font-size: 14px;
+}
+.ticketPrice strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.modelLine span {
+  gap: 6px;
+}
+.modelLine svg {
+  color: var(--lime);
+}
 .ticketTotals .highlight {
-  color: #e2fad1;
-  font-size: 13px;
-  background: #273521;
-  border-radius: 10px;
-  padding: 12px;
+  margin-top: 5px;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse at top left, #42593555, transparent 76%),
+    linear-gradient(110deg, #21331f, #1c2b24);
+  border: 1px solid #465c36;
+  border-radius: 13px;
+  padding: 13px 14px;
+  color: #d2eac2;
+  flex-wrap: wrap;
+}
+.highlight > div {
+  display: grid;
+  gap: 5px;
+}
+.highlight > div:last-child {
+  text-align: right;
+  margin-left: auto;
 }
 .ticketTotals .highlight strong {
-  font: 800 20px var(--display);
+  font: 800 24px var(--display);
   color: var(--lime);
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+.ticketTotals .highlight b {
+  font: 750 17px var(--display);
+  color: #f1ffe5;
+  overflow-wrap: anywhere;
 }
 .slipHelp {
   gap: 6px;
-  margin-top: 11px;
+  margin-top: 10px;
+}
+@media (max-height: 730px) {
+  .ticket {
+    max-height: 95dvh;
+  }
+  .betModes {
+    margin: 9px 0;
+  }
+  .ticket .stakeRow {
+    padding: 9px 0;
+  }
+  .ticket .highlight {
+    padding: 8px 11px;
+  }
+  .quickStake {
+    margin-bottom: 9px;
+  }
 }
 .playerHint {
   gap: 7px;
@@ -452,7 +592,7 @@ dialog:has(.profile) {
   }
   .ticket {
     padding: 13px 14px;
-    max-height: 85dvh;
+    max-height: calc(100dvh - 30px);
   }
   .ticket input {
     font-size: 16px;

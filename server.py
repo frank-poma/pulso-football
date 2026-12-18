@@ -6,6 +6,7 @@ import datetime as dt, os, re, time, threading, json
 from sync import BASE, DATA, calendar, history, read, summary, now
 from coaches import refresh
 from model import Model
+from ball import replay
 from player_history import index_appearances, attach_appearances
 from portraits import portrait, attach
 from live import Tracker, recent, elapsed
@@ -16,12 +17,15 @@ tracker = Tracker()
 class Feed:
     def __init__(self):
         self.db = read(DATA / "calendar.json", {})
-        self.model = Model(self.db)
         self.history = read(DATA / "history.json", {})
+        self.model = Model(self.db, self.history)
         self.appearances = index_appearances(self.db, self.history)
         self.coaches = read(DATA / "coaches.json", {})
         self.squads = read(DATA / "squads.json", {})
         self.allowed_faces = {i for team in self.squads.values() for i in team}
+        self.completed = {
+            m["id"]: m for m in self.db["events"] if m["status"] == "post"
+        }
         self.upcoming = {
             m["id"]: {**m, **self.model.predict(m)}
             for m in self.db["events"]
@@ -123,6 +127,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/fixtures":
             result = db.list()
+        elif (
+            re.fullmatch(r"/api/actions/\d+", path)
+            and path.split("/")[-1] in db.completed
+        ):
+            m = db.completed[path.split("/")[-1]]
+            try:
+                result = dict(game=m, actions=replay(m["l"], m["id"], m["h"], m["a"]))
+            except Exception:
+                logging.exception("Replay unavailable")
+                return self.send_error(502)
         elif (
             re.fullmatch(r"/api/fixtures/\d+", path)
             and path.split("/")[-1] in db.upcoming
