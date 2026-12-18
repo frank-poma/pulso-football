@@ -92,3 +92,92 @@ test("Cada mercado adicional coincide con los marcadores que lo cumplen", () => 
     assert.equal(prob, Math.round(actual * 1000) / 10, k);
   }
 });
+
+import { dayGroups, localDay, proposals } from "./daily.js";
+
+function fixture(id, date, changes = {}) {
+  return {
+    id,
+    date,
+    status: "pre",
+    timeValid: true,
+    samples: [6, 5],
+    p: [48, 27, 25],
+    over: 52,
+    btts: 56,
+    goals: [1.7, 1.1],
+    ...changes,
+  };
+}
+
+test("Combinadas por fecha local, incluso si cambia la fecha UTC", () => {
+  const previous = process.env.TZ;
+  try {
+    process.env.TZ = "America/Lima";
+    const now = Date.parse("2026-12-18T11:00Z");
+    const events = [
+      fixture("a", "2026-12-18T22:00Z"),
+      fixture("b", "2026-12-19T04:59Z"),
+      fixture("c", "2026-12-19T05:00Z"),
+    ];
+    const days = dayGroups(events, now);
+    assert.equal(localDay(events[1].date), "2026-12-18");
+    assert.equal(days.get("2026-12-18").length, 2);
+    assert.equal(proposals(days.get("2026-12-19")).length, 0);
+    const plans = proposals(days.get("2026-12-18"));
+    assert.equal(plans.length, 3);
+    for (const card of plans)
+      assert.deepEqual(
+        card.legs.map((p) => p.m.id),
+        ["a", "b"],
+      );
+    process.env.TZ = "Europe/Madrid";
+    assert.equal(dayGroups(events, now).get("2026-12-19").length, 2);
+  } finally {
+    if (previous == null) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
+
+test("Excluye partidos ya iniciados, sin horario, repetidos o con muestra insuficiente", () => {
+  const start = "2030-02-20T14:00Z";
+  const games = [
+    fixture(1, start),
+    fixture(1, start),
+    fixture(2, start, { status: "in" }),
+    fixture(3, start, { status: "post" }),
+    fixture(4, start, { timeValid: false }),
+    fixture(5, start, { samples: [2, 8] }),
+  ];
+  const before = dayGroups(games, Date.parse(start) - 1);
+  assert.equal(before.get(localDay(start)).length, 1);
+  assert.equal(dayGroups(games, Date.parse(start)).size, 0);
+  assert.deepEqual(proposals([]), []);
+});
+
+test("Ordena por probabilidad conjunta, con un mercado por partido y sin duplicar selecciones", () => {
+  const day = Array.from({ length: 7 }, (_, i) =>
+    fixture(i, "2029-01-01T1" + i + ":00Z"),
+  );
+  const cards = proposals(day);
+  assert.deepEqual(
+    cards.map((c) => c.legs.length),
+    [2, 3, 4],
+  );
+  const seen = new Set();
+  let last = 1;
+  for (const { probability, legs } of cards) {
+    assert.ok(probability <= last && probability > 0);
+    assert.ok(
+      Math.abs(probability - legs.reduce((n, l) => n * (l.prob / 100), 1)) <
+        1e-10,
+    );
+    last = probability;
+    assert.equal(new Set(legs.map((l) => l.m.id)).size, legs.length);
+    for (const { m, k } of legs) {
+      const selection = m.id + "|" + k;
+      assert.ok(!seen.has(selection));
+      seen.add(selection);
+    }
+  }
+});

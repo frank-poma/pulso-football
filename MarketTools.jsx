@@ -1,3 +1,4 @@
+import { localDay } from "./daily";
 import { compatible, options } from "./options";
 import React, {
   createContext,
@@ -28,7 +29,7 @@ const dec = (n) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-const decimalQuote = (n) =>
+export const decimalQuote = (n) =>
   n == null
     ? "—"
     : n.toLocaleString("es-ES", {
@@ -56,7 +57,7 @@ export function Countdown({ match: m, league = false }) {
   );
 }
 
-function getQuote(m, k, now) {
+export function getQuote(m, k, now) {
   const offer = m.offer;
   if (
     m.status !== "pre" ||
@@ -67,6 +68,55 @@ function getQuote(m, k, now) {
   )
     return null;
   return offer.prices[k] || null;
+}
+
+export function useMarketClock() {
+  return useContext(Clock);
+}
+
+export const theoreticalPrice = (prob) => Math.round(100000 / prob) / 1000;
+
+export function ComboButton({ legs, day, simulate }) {
+  const { selected, loadCombo } = useContext(Select);
+  const same =
+    legs.length === selected.size &&
+    legs.every(({ m, k }) => selected.has(legKey(m.id, k)));
+  const [confirm, setConfirm] = useState(false);
+  const replace = selected.size > 0 && !same;
+  const selectionKey = JSON.stringify([...selected]);
+  useEffect(() => setConfirm(false), [selectionKey]);
+  if (replace && confirm)
+    return (
+      <div className="replaceCombo">
+        <span>¿Reemplazar las selecciones actuales?</span>
+        <div>
+          <button onClick={() => setConfirm(false)}>Cancelar</button>
+          <button
+            onClick={() => {
+              setConfirm(false);
+              loadCombo(legs, day, simulate);
+            }}
+          >
+            Reemplazar
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <button
+      className="loadCombo"
+      onClick={() =>
+        replace ? setConfirm(true) : loadCombo(legs, day, simulate)
+      }
+    >
+      <Ticket size={17} />
+      {same
+        ? "Ver en mi boleto"
+        : replace
+          ? "Cambiar combinada"
+          : "Cargar en mi boleto"}
+    </button>
+  );
 }
 
 export function MarketButton({
@@ -189,6 +239,40 @@ export function MarketTools({
     setExpanded(true);
     if (listRef.current) listRef.current.scrollTop = 0;
   }
+  function loadCombo(picks, day, simulate) {
+    const stamp = Date.now();
+    if (
+      picks.some(
+        ({ m }) =>
+          Date.parse(m.date) <= stamp ||
+          localDay(m.date) !== day ||
+          !canPredict(m),
+      )
+    ) {
+      tick(stamp);
+      return;
+    }
+    const next = picks.map(({ m, k, label, prob }) => ({
+      id: m.id,
+      key: legKey(m.id, k),
+      status: m.status,
+      k,
+      name: label,
+      probability: prob,
+      fixture: describe(m),
+      model: simulate,
+    }));
+    if (
+      items.length !== next.length ||
+      !next.every((i) => selected.has(i.key))
+    ) {
+      setItems(next);
+      setGroupPrices({});
+    }
+    setMode("combo");
+    setExpanded(true);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }
   function update(key, patch) {
     setItems((old) => old.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   }
@@ -217,9 +301,7 @@ export function MarketTools({
           ? item.probability
           : options(m)[k]?.prob;
     const fair =
-      prob > 0 && prob < 100
-        ? decimalQuote(Math.round(100000 / prob) / 1000)
-        : null;
+      prob > 0 && prob < 100 ? decimalQuote(theoreticalPrice(prob)) : null;
     const quote = valid ? getQuote(m, k, now) : null;
     const input =
       item.manual ?? (item.model ? fair || "" : quote ? dec(quote) : "");
@@ -293,7 +375,7 @@ export function MarketTools({
   const unavailable = groups.some((g) => !g.valid || g.conflict);
   return (
     <Clock.Provider value={now}>
-      <Select.Provider value={{ choose, selected }}>
+      <Select.Provider value={{ choose, selected, loadCombo }}>
         {children}
         {items.length > 0 &&
           (!expanded ? (

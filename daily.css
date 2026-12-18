@@ -1,0 +1,473 @@
+.daily {
+  margin-top: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.dailyHead,
+.daySummary,
+.levelName,
+.riskHead,
+.comboMeta,
+.comboFixture,
+.comboCrests,
+.comboMarket,
+.comboNote,
+.dayPicker,
+.daySummary span {
+  display: flex;
+  align-items: center;
+}
+.dailyHead,
+.daySummary,
+.riskHead,
+.comboMarket {
+  justify-content: space-between;
+  gap: 12px;
+}
+.dailyHead p {
+  margin: 5px 0 0;
+}
+.dayPicker {
+  position: relative;
+  gap: 9px;
+  background: var(--panel);
+  border: 1px solid #343941;
+  padding: 12px 14px;
+  border-radius: 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.dayPicker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dayPicker:focus-within,
+.dayPicker:hover {
+  border-color: var(--lime);
+}
+.dailyWeek {
+  display: grid;
+  grid-template-columns: 34px repeat(7, 1fr) 34px;
+  gap: 9px;
+  margin-top: 24px;
+}
+.dailyWeek button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.dailyWeek button:disabled {
+  opacity: 0.48;
+  cursor: default;
+  color: var(--muted);
+}
+.dayChoice {
+  padding: 11px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px 9px;
+}
+.dayChoice b {
+  font: 800 18px var(--display);
+}
+.dayChoice span {
+  font-size: 13px;
+}
+.dayChoice small {
+  grid-column: 1/-1;
+  font-size: 11px;
+  text-align: center;
+}
+.dayChoice small.hasGames:before {
+  content: "";
+  display: inline-block;
+  vertical-align: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 100%;
+  background: var(--lime);
+  margin-right: 5px;
+}
+.dayChoice[aria-pressed="true"] {
+  border-color: var(--lime);
+  color: #17220a;
+  background: var(--lime);
+}
+.dayChoice[aria-pressed="true"] small {
+  color: #354921;
+}
+.dayChoice[aria-pressed="true"] small.hasGames:before {
+  background: currentColor;
+}
+.daySummary {
+  margin: 28px 0 16px;
+}
+.daySummary strong {
+  font: 800 19px var(--display);
+  letter-spacing: -0.5px;
+}
+.daySummary span {
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dailyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.dailyCard {
+  --tone: var(--lime);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #2e343b;
+  border-radius: 19px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.tier1 {
+  --tone: #ffcb71;
+}
+.tier2 {
+  --tone: #ff9488;
+}
+.riskHead {
+  padding: 20px 22px;
+  background: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--tone) 9%, var(--panel)),
+    var(--panel)
+  );
+  border-bottom: 1px solid var(--line);
+}
+.levelName {
+  color: var(--tone);
+  font-size: 13px;
+  gap: 8px;
+  font-weight: 670;
+}
+.levelMeter {
+  display: flex;
+  gap: 3px;
+  align-items: end;
+}
+.levelMeter i {
+  border-radius: 2px;
+  background: #ffffff36;
+  width: 4px;
+  height: 6px;
+}
+.levelMeter i:nth-child(2) {
+  height: 11px;
+}
+.levelMeter i:nth-child(3) {
+  height: 16px;
+}
+.levelMeter .on {
+  background: currentColor;
+}
+.riskHead h2 {
+  font-size: 23px;
+  margin: 7px 0 2px;
+}
+.comboPercent {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  line-height: 86px;
+  width: 86px;
+  height: 86px;
+  position: relative;
+  color: var(--tone);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: -0.8px;
+  flex-shrink: 0;
+}
+.comboPercent svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  stroke-width: 5;
+  stroke-linecap: round;
+  fill: none;
+}
+.comboPercent span {
+  font-size: 13px;
+  margin-left: 1px;
+}
+.comboLegs {
+  padding: 0 20px;
+  flex: 1;
+}
+.comboLeg {
+  display: block;
+  width: 100%;
+  padding: 16px 0;
+  text-align: left;
+}
+.comboLeg + .comboLeg {
+  border-top: 1px solid var(--line);
+}
+.comboMeta {
+  font-size: 11px;
+  color: #acb4c1;
+  gap: 6px;
+}
+.comboMeta time,
+.comboFixture svg:last-child {
+  margin-left: auto;
+  color: #a8b0bd;
+}
+.comboFixture {
+  margin: 10px 0;
+  gap: 9px;
+  letter-spacing: -0.25px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.comboCrests img + img {
+  margin-left: -4px;
+}
+.comboMarket {
+  font-size: 13px;
+  color: #c7cdd5;
+  gap: 6px;
+}
+.comboMarket b {
+  color: white;
+}
+.comboAction {
+  border-top: 1px dashed #414851;
+  padding: 16px 20px 20px;
+}
+.comboAction .spaced {
+  font-size: 12px;
+  color: #b6bdc8;
+  margin-bottom: 13px;
+}
+.comboAction strong {
+  color: white;
+  font: 800 18px var(--display);
+}
+.loadCombo,
+.replaceCombo button {
+  width: 100%;
+  background: #282e35;
+  border-radius: 10px;
+  font-weight: 650;
+  padding: 12px 10px;
+  font-size: 13px;
+}
+.loadCombo:hover,
+.replaceCombo button:hover {
+  background: #333b43;
+}
+.tier0 .loadCombo,
+.tier0 .replaceCombo button:last-child {
+  background: var(--lime);
+  color: #18240b;
+}
+.tier0 .loadCombo:hover {
+  background: #d1ff8c;
+}
+.replaceCombo {
+  text-align: center;
+  font-size: 12px;
+}
+.replaceCombo > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.comboNote {
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 1.6;
+  font-size: 12px;
+  color: #a4adba;
+  margin-top: 22px;
+}
+.comboNote svg {
+  margin-top: 2px;
+}
+@media (max-width: 1090px) {
+  .head {
+    gap: 25px;
+  }
+  nav {
+    gap: 18px;
+  }
+  .head .search {
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+  .head .search span,
+  kbd {
+    display: none;
+  }
+  .dailyGrid {
+    gap: 10px;
+  }
+  .riskHead,
+  .comboAction {
+    padding: 15px;
+  }
+  .comboLegs {
+    padding: 0 15px;
+  }
+  .dayChoice {
+    padding: 9px 6px;
+    gap: 4px 6px;
+  }
+}
+@media (max-width: 880px) {
+  .dailyGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .comboLegs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 24px;
+  }
+  .comboLegs .comboLeg:nth-child(2) {
+    border-top: none;
+  }
+  .comboAction {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .comboAction .spaced {
+    margin: 0;
+    gap: 12px;
+  }
+  .loadCombo {
+    width: auto;
+    padding-inline: 20px;
+  }
+  .dayChoice {
+    grid-template-columns: 1fr;
+  }
+  .dailyWeek {
+    gap: 5px;
+    grid-template-columns: 24px repeat(7, minmax(0, 1fr)) 24px;
+  }
+  .dayChoice span {
+    font-size: 11px;
+  }
+  .dayChoice small {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .head {
+    gap: 0;
+  }
+  .head nav {
+    gap: 6px;
+  }
+  .daily {
+    margin-top: 22px;
+  }
+  .dailyHead {
+    align-items: start;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .dailyHead h1 {
+    font-size: 24px;
+  }
+  .dayPicker {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .dailyWeek {
+    margin-top: 14px;
+  }
+  .daySummary {
+    margin: 21px 0 12px;
+  }
+  .daySummary strong {
+    font-size: 17px;
+  }
+}
+@media (max-width: 560px) {
+  .head nav button {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .head nav button svg {
+    height: 17px;
+  }
+  .head {
+    grid-template-rows: 55px 53px;
+  }
+  .dailyWeek {
+    gap: 3px;
+    grid-template-columns: 18px repeat(7, minmax(0, 1fr)) 18px;
+  }
+  .dailyWeek button {
+    border-radius: 9px;
+  }
+  .dailyWeek button:not(.dayChoice) {
+    background: none;
+    border: none;
+  }
+  .dayChoice {
+    padding: 8px 1px;
+  }
+  .dayChoice span {
+    font-size: 10px;
+  }
+  .dayChoice b {
+    font-size: 16px;
+  }
+  .daySummary {
+    align-items: start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .comboLegs,
+  .comboAction {
+    display: block;
+  }
+  .comboLegs .comboLeg:nth-child(2) {
+    border-top: 1px solid var(--line);
+  }
+  .comboAction .spaced {
+    margin-bottom: 10px;
+  }
+  .loadCombo {
+    width: 100%;
+  }
+  .riskHead,
+  .comboAction {
+    padding: 15px 18px;
+  }
+  .comboLegs {
+    padding: 0 18px;
+  }
+  .comboLeg {
+    padding: 14px 0;
+  }
+  .daily {
+    padding-bottom: 40px;
+  }
+}
+@media (max-width: 380px) {
+  .head nav button {
+    font-size: 11px;
+  }
+  .dayChoice span {
+    font-size: 9px;
+  }
+}

@@ -30,13 +30,26 @@ import {
   UserRound,
   Calculator,
   ClipboardList,
+  Layers,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 import "./style.css";
-import { MarketTools, MarketButton, Countdown } from "./MarketTools";
+import {
+  MarketTools,
+  MarketButton,
+  Countdown,
+  ComboButton,
+  useMarketClock,
+  getQuote,
+  theoreticalPrice,
+  decimalQuote,
+} from "./MarketTools";
 import "./markets.css";
 import "./expanded.css";
+import "./daily.css";
+import { localDay, dayGroups, proposals } from "./daily";
+import { combined } from "./calculation";
 import { options, filterMarkets, compatible } from "./options";
 
 const comps = {
@@ -46,8 +59,8 @@ const comps = {
   "ita.1": "Serie A",
   "uefa.champions": "Champions League",
 };
-const tabs = ["Partidos", "Pronósticos", "Favoritos"];
-const icons = [CalendarDays, ChartNoAxesCombined, Star];
+const tabs = ["Partidos", "Pronósticos", "Combinadas", "Favoritos"];
+const icons = [CalendarDays, ChartNoAxesCombined, Layers, Star];
 let teams = {};
 const teamName = (t) =>
   ({
@@ -98,7 +111,7 @@ const time = (m) =>
     ? fmt(m.date, { hour: "2-digit", minute: "2-digit", hour12: false })
     : "Por definir";
 const day = (d) => fmt(d, { day: "numeric", month: "short" });
-const key = (d) => new Date(d).toLocaleDateString("sv-SE");
+const key = localDay;
 function when(d) {
   let b = new Date();
   if (key(d) === key(b)) return "Hoy";
@@ -301,6 +314,22 @@ function About({ close, data }) {
         portería a cero, par o impar y marcadores exactos. En Alineaciones,
         pulsa un jugador para consultar hasta cinco apariciones anteriores en
         las competiciones de Pulso.
+      </p>
+      <h3>Combinadas del día</h3>
+      <p>
+        Se agrupan los partidos según la fecha local de inicio. Se exige horario
+        confirmado y al menos tres encuentros previos por equipo. La primera
+        propuesta busca doble oportunidad y totales de 1,5 o 3,5. La segunda
+        combina resultados, ambos anotan y goles. La tercera considera también
+        hándicaps, goles por equipo y porterías a cero con una probabilidad
+        individual de hasta el 55 %.
+      </p>
+      <p>
+        En cada grupo se priorizan los porcentajes más altos. Se toma una
+        selección por partido y se evita repetirla en las demás propuestas. Se
+        ordenan por la probabilidad de acertar toda la combinada, estimada
+        multiplicando probabilidades individuales bajo el supuesto de
+        independencia. El riesgo es relativo entre propuestas.
       </p>
       <h3>Modelo de goles</h3>
       <p>
@@ -724,6 +753,260 @@ function FixtureRow({ m, page, market, ...favorites }) {
     </article>
   );
 }
+const shiftDay = (date, n) => {
+  const d = new Date(date + "T12:00");
+  d.setDate(d.getDate() + n);
+  return localDay(d);
+};
+function dailyLabel(m, k) {
+  if (k === "dc:1X") return short(m.h) + " o empate";
+  if (k === "dc:X2") return short(m.a) + " o empate";
+  const label = pick(m, k).label;
+  if (typeof k === "number") return label;
+  if (k.startsWith("hcp:"))
+    return "Hándicap " + short(k.includes(":home:") ? m.h : m.a) + " −1,5";
+  return label
+    .replace(/^Local\b/, () => short(m.h))
+    .replace(/^Visitante\b/, () => short(m.a));
+}
+function ComboCard({ card, index, day, now }) {
+  const { probability } = card;
+  const legs = card.legs.map((p) => ({
+    ...p,
+    label: dailyLabel(p.m, p.k),
+    price: getQuote(p.m, p.k, now),
+  }));
+  const simulate = legs.some((p) => !p.price);
+  const { price } = combined(
+    "",
+    legs.map((p) => String(simulate ? theoreticalPrice(p.prob) : p.price)),
+  );
+  const level = ["Menor riesgo", "Riesgo medio", "Mayor riesgo"][index];
+  const percent = (probability * 100).toLocaleString("es-ES", {
+    maximumFractionDigits: 1,
+  });
+  return (
+    <article className={"dailyCard tier" + index}>
+      <div className="riskHead">
+        <div>
+          <div className="levelName">
+            <span className="levelMeter" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <i key={i} className={index >= i ? "on" : ""} />
+              ))}
+            </span>
+            {level}
+          </div>
+          <h2>{legs.length} partidos</h2>
+          <small>Probabilidad conjunta</small>
+        </div>
+        <div
+          className="comboPercent"
+          aria-label={percent + "% de probabilidad conjunta"}
+        >
+          <svg viewBox="0 0 88 88" aria-hidden="true">
+            <circle cx="44" cy="44" r="40" stroke="var(--track)" />
+            <circle
+              cx="44"
+              cy="44"
+              r="40"
+              stroke="currentColor"
+              pathLength="100"
+              strokeDasharray={probability * 100 + " 100"}
+            />
+          </svg>
+          {percent}
+          <span>%</span>
+        </div>
+      </div>
+      <div className="comboLegs">
+        {legs.map(({ m, k, label, prob }) => (
+          <button
+            key={m.id}
+            className="comboLeg"
+            onClick={() => open(m)}
+            title={"Ver análisis de " + full(m)}
+          >
+            <span className="comboMeta">
+              <Logo id={m.l} size={15} />
+              {comps[m.l]}
+              <time dateTime={m.date}>{time(m)}</time>
+            </span>
+            <span className="comboFixture">
+              <span className="comboCrests">
+                <Logo id={m.h} size={23} />
+                <Logo id={m.a} size={23} />
+              </span>
+              {full(m)}
+              <ChevronRight size={14} />
+            </span>
+            <span className="comboMarket">
+              <span>{label}</span>
+              <b>{shownPct(m, prob)}</b>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="comboAction">
+        <div className="spaced">
+          <span>
+            {simulate ? "Cuota teórica" : "Cuota · " + legs[0].m.offer.source}
+          </span>
+          <strong>× {decimalQuote(price)}</strong>
+        </div>
+        <ComboButton
+          key={JSON.stringify(legs.map((p) => [p.m.id, p.k]))}
+          legs={legs}
+          day={day}
+          simulate={simulate}
+        />
+      </div>
+    </article>
+  );
+}
+function Daily({ events }) {
+  const now = useMarketClock();
+  const today = localDay(now);
+  const days = dayGroups(events, now);
+  const available = [...days.keys()]
+    .filter((d) => days.get(d).length >= 2)
+    .sort();
+  const [selected, select] = state(() => available[0] || today);
+  const date = selected < today ? today : selected;
+  const fixtures = days.get(date) || [];
+  const cards = proposals(fixtures);
+  const last = [today, date, ...days.keys()].sort().at(-1);
+  const start = [today, shiftDay(date, -3)].sort().at(-1);
+  const next = available.find((d) => d > date) || available[0];
+  const week = Array.from({ length: 7 }, (_, i) => shiftDay(start, i));
+  return (
+    <section className="daily">
+      <div className="dailyHead">
+        <div>
+          <h1>Combinadas del día</h1>
+          <p>De mayor a menor probabilidad de acertar todas las selecciones.</p>
+        </div>
+        <label className="dayPicker">
+          <CalendarDays size={17} />
+          {longDay(date + "T12:00")} · {date.slice(0, 4)}
+          <ChevronDown size={15} />
+          <input
+            type="date"
+            min={today}
+            max={last}
+            aria-label="Fecha de las combinadas"
+            value={date}
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker?.();
+              } catch {}
+            }}
+            onChange={(e) => {
+              const d = e.target.value;
+              if (d >= today && d <= last) select(d);
+            }}
+          />
+        </label>
+      </div>
+      <div className="dailyWeek" aria-label="Fechas">
+        <button
+          aria-label="Día anterior"
+          disabled={date <= today}
+          onClick={() => select(shiftDay(date, -1))}
+        >
+          <ChevronLeft size={19} />
+        </button>
+        {week.map((d) => {
+          const count = days.get(d)?.length || 0;
+          const noon = d + "T12:00";
+          return (
+            <button
+              key={d}
+              className="dayChoice"
+              aria-pressed={date === d}
+              disabled={d > last}
+              onClick={() => select(d)}
+              title={longDay(noon) + " · " + count + " partidos"}
+            >
+              <span>
+                {d === today
+                  ? "Hoy"
+                  : d === shiftDay(today, 1)
+                    ? "Mañana"
+                    : title(fmt(noon, { weekday: "short" }))}
+              </span>
+              <b>{Number(d.slice(-2))}</b>
+              <small className={count >= 2 ? "hasGames" : ""}>
+                {count} {count === 1 ? "partido" : "partidos"}
+              </small>
+            </button>
+          );
+        })}
+        <button
+          aria-label="Día siguiente"
+          disabled={date >= last}
+          onClick={() => select(shiftDay(date, 1))}
+        >
+          <ChevronRight size={19} />
+        </button>
+      </div>
+      <div className="daySummary">
+        <strong>
+          {title(
+            fmt(date + "T12:00", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            }),
+          )}
+        </strong>
+        <span>
+          <Clock3 size={14} />
+          Hora local · {fixtures.length}{" "}
+          {fixtures.length === 1
+            ? "partido disponible"
+            : "partidos disponibles"}
+        </span>
+      </div>
+      {cards.length ? (
+        <div className="dailyGrid">
+          {cards.map((card, i) => (
+            <ComboCard key={i} card={card} index={i} day={date} now={now} />
+          ))}
+        </div>
+      ) : (
+        <div className="card empty">
+          <CalendarDays size={30} />
+          <h2>
+            {fixtures.length
+              ? "Solo queda un partido disponible"
+              : "No hay combinadas para esta fecha"}
+          </h2>
+          <p>
+            Se necesitan al menos dos partidos del mismo día con horario
+            confirmado, datos suficientes y pendientes de inicio.
+          </p>
+          {next && (
+            <button className="primary" onClick={() => select(next)}>
+              Ver combinadas del {day(next + "T12:00")} <ArrowRight size={16} />
+            </button>
+          )}
+        </div>
+      )}
+      <div className="comboNote">
+        <Info size={16} />
+        <div>
+          El riesgo se compara entre las propuestas del día. Multiplicamos los
+          porcentajes de partidos distintos suponiendo que son independientes.
+          Ningún resultado está garantizado.
+          {cards.length > 0 &&
+            " Si falta alguna cuota publicada, el boleto simula todas las selecciones con cuotas teóricas. Puedes editarlas."}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Board({ page, events, saved, toggle, go }) {
   const [league, setLeague] = state(""),
     [date, setDate] = state(""),
@@ -731,7 +1014,7 @@ function Board({ page, events, saved, toggle, go }) {
     [limit, setLimit] = state(15);
   const scheduled = events.filter((m) => m.status === "pre");
   const all =
-    page === 2
+    page === 3
       ? events.filter((m) => saved.includes(m.id))
       : page === 0
         ? scheduled
@@ -771,7 +1054,7 @@ function Board({ page, events, saved, toggle, go }) {
       )}
       <section className={"board " + (page === 0 ? "" : "solo")}>
         <div className="boardhead">
-          <h1>{["Próximos partidos", "Pronósticos", "Favoritos"][page]}</h1>
+          <h1>{page === 0 ? "Próximos partidos" : tabs[page]}</h1>
           <div className="filters">
             <Menu
               label={date ? longDay(date + "T12:00") : "Todas las fechas"}
@@ -895,12 +1178,12 @@ function Board({ page, events, saved, toggle, go }) {
           <div className="card empty">
             <Star size={30} />
             <h2>
-              {page === 2 && !all.length
+              {page === 3 && !all.length
                 ? "Aún no tienes favoritos"
                 : "Sin partidos para mostrar"}
             </h2>
             <p>
-              {page === 2 && !all.length
+              {page === 3 && !all.length
                 ? "Marca una estrella para guardar tus próximos partidos en este dispositivo."
                 : "Prueba con otra competición o fecha."}
             </p>
@@ -2114,12 +2397,14 @@ function Detail({ m, back, help, ...props }) {
     </section>
   );
 }
+const dailyHash = "#combinadas";
+const matchHash = () => (location.hash === dailyHash ? "" : location.hash);
 function App() {
   const [data, load] = state(),
     [err, error] = state(false),
-    [page, setPage] = state(0),
+    [page, setPage] = state(location.hash === dailyHash ? 2 : 0),
     [modal, setModal] = state(""),
-    [route, setRoute] = state(location.hash),
+    [route, setRoute] = state(matchHash),
     [saved, save] = state(() => {
       try {
         return JSON.parse(localStorage.pulso || "[]");
@@ -2165,13 +2450,15 @@ function App() {
       }
     }
     function change() {
-      if (location.hash && !document.querySelector(".detail")) {
+      if (location.hash === dailyHash) setPage(2);
+      else if (!location.hash) setPage((p) => (p === 2 ? 0 : p));
+      if (matchHash() && !document.querySelector(".detail")) {
         scroll.current = window.scrollY;
         fromList.current = true;
       }
-      setRoute(location.hash);
+      setRoute(matchHash());
       requestAnimationFrame(() =>
-        window.scrollTo(0, location.hash ? 0 : scroll.current),
+        window.scrollTo(0, matchHash() ? 0 : scroll.current),
       );
     }
     window.addEventListener("hashchange", change);
@@ -2185,10 +2472,10 @@ function App() {
     };
   }, []);
   const go = (i) => {
-    if (location.hash) {
-      history.pushState(null, "", location.pathname);
-      setRoute("");
-    }
+    const hash = i === 2 ? dailyHash : "";
+    if (location.hash !== hash)
+      history.pushState(null, "", location.pathname + location.search + hash);
+    setRoute("");
     setPage(i);
     window.scrollTo(0, 0);
   };
@@ -2241,7 +2528,11 @@ function App() {
           </p>
         )}
         <div hidden={!!route}>
-          <Board key={page} {...props} events={events} />
+          {page === 2 ? (
+            <Daily events={events} />
+          ) : (
+            <Board key={page} {...props} events={events} />
+          )}
         </div>
         {route &&
           (current ? (
@@ -2251,7 +2542,13 @@ function App() {
               {...props}
               back={() => {
                 if (fromList.current) {
-                  history.pushState(null, "", location.pathname);
+                  history.pushState(
+                    null,
+                    "",
+                    location.pathname +
+                      location.search +
+                      (page === 2 ? dailyHash : ""),
+                  );
                   setRoute("");
                   requestAnimationFrame(() =>
                     window.scrollTo(0, scroll.current),

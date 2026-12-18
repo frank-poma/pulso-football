@@ -10,6 +10,16 @@ Pulso reúne la agenda, la forma de los clubes y los pronósticos de LaLiga, Bun
 4. **En vivo.** Cuando se detecta un partido en juego aparecen el minuto, el marcador, los principales eventos y las estadísticas acumuladas. Los pronósticos cambian con el juego. Las estimaciones de goleadores permanecen identificadas como previas.
 5. **Favoritos.** La estrella guarda el encuentro en el almacenamiento local del navegador. Los favoritos no se sincronizan entre dispositivos.
 
+## Combinadas del día
+
+En **Combinadas** (`/#combinadas`) se abre la primera fecha disponible. El calendario usa la zona horaria del dispositivo. Cada propuesta incluye solo partidos de un mismo día, con hora confirmada, pendientes de inicio y con al menos tres partidos previos por club. Si quedan menos de dos, se ofrece otra fecha sin mezclar jornadas.
+
+Se generan hasta tres propuestas, con un máximo de dos, tres y cuatro partidos respectivamente. La primera considera doble oportunidad y totales de 1,5 o 3,5. La segunda usa victorias, ambos anotan y totales de 2,5. La tercera añade empates, hándicaps y mercados por equipo, limitando cada selección al 55 % como máximo. Dentro de cada grupo se priorizan las probabilidades más altas, con una sola selección por partido y sin repetir una selección entre tarjetas.
+
+El orden final depende de la probabilidad conjunta. Por ejemplo, dos resultados estimados al 80 % y al 70 % dan un 56 % si se asumen independientes. El riesgo es relativo entre propuestas. El cálculo no garantiza aciertos ni rentabilidad.
+
+Pulsa un partido para abrir su análisis o carga la propuesta completa en **Mi boleto**. Si ya tienes otras selecciones, confirma antes de sustituirlas. Si falta alguna cuota publicada, la simulación usa exclusivamente cuotas teóricas editables.
+
 ## Mi boleto
 
 Toca un porcentaje o una cuota. El boleto se abre abajo a la derecha. Puedes editar cuotas, quitar selecciones y minimizarlo con la flecha, «Añadir otra selección» o Esc. Las selecciones se conservan al navegar entre partidos hasta recargar la página o vaciar el boleto. Se admiten coma y punto. Los cálculos se ejecutan en el navegador. Pulso no recibe dinero ni coloca apuestas.
@@ -63,6 +73,7 @@ Abre [Pulso local](http://localhost:3000). La variable PORT permite elegir otro 
 |---|---|
 | `main.jsx`, `style.css` | Interfaz en React, agenda, filtros, favoritos, análisis y campos tácticos. Vite compila la aplicación y Lucide aporta los iconos. |
 | `MarketTools.jsx`, `markets.css`, `expanded.css`, `calculation.js` | Reloj compartido, boleto y cálculo del cobro. |
+| `daily.js`, `daily.css` | Calendario local, selección de mercados y presentación de combinadas por riesgo. |
 | `options.js` | Probabilidades y compatibilidad de selecciones por marcador. |
 | `player_history.py` | Historial por identificador de jugador y estimación de minutos. |
 | `server.py` | API HTTP, publicación de la interfaz, refresco en segundo plano y lectura de datos locales. |
