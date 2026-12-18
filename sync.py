@@ -125,6 +125,7 @@ def parse_lineups(j):
     for side in j.get("rosters", []):
         team = side["team"]["id"]
         players = []
+        individual = {}
         for p in side.get("roster", []):
             stats = {v["name"]: int(v["value"]) for v in p.get("stats", [])}
             if (
@@ -134,6 +135,22 @@ def parse_lineups(j):
             ):
                 continue
             a = p["athlete"]
+            individual[a["id"]] = dict(
+                stats=stats,
+                starter=bool(p["starter"]),
+                entered=bool(p.get("subbedIn")),
+                exited=bool(p.get("subbedOut")),
+                changes=[
+                    e.get("clock", {}).get("displayValue", "")
+                    for e in p.get("plays", [])
+                    if e.get("substitution")
+                ],
+                sentOff=[
+                    e.get("clock", {}).get("displayValue", "")
+                    for e in p.get("plays", [])
+                    if e.get("redCard")
+                ],
+            )
             players.append(
                 [
                     a["id"],
@@ -147,7 +164,9 @@ def parse_lineups(j):
                 ]
             )
         if players:
-            result[team] = dict(players=players, shape=side.get("formation", ""))
+            result[team] = dict(
+                players=players, shape=side.get("formation", ""), individual=individual
+            )
     for t in j.get("boxscore", {}).get("teams", []):
         if t["team"]["id"] in result:
             result[t["team"]["id"]]["stats"] = {
@@ -175,7 +194,12 @@ def history(db):
     queue = [
         m
         for m in db["events"][::-1]
-        if m["status"] == "post" and m["season"] == season and m["id"] not in data
+        if m["status"] == "post"
+        and m["season"] == season
+        and (
+            m["id"] not in data
+            or any("individual" not in team for team in data[m["id"]].values())
+        )
     ]
     print(len(queue), "pending", flush=True)
 
@@ -193,7 +217,7 @@ def history(db):
                 data[key] = v
             if i % 15 == 0:
                 save(f, data)
-                print(len(data), "completed", flush=True)
+                print(i + 1, "processed", flush=True)
     save(f, data)
 
 

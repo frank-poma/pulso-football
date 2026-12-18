@@ -6,6 +6,7 @@ import datetime as dt, os, re, time, threading, json
 from sync import BASE, DATA, calendar, history, read, summary, now
 from coaches import refresh
 from model import Model
+from player_history import index_appearances, attach_appearances
 from portraits import portrait, attach
 from live import Tracker, recent, elapsed
 
@@ -17,6 +18,7 @@ class Feed:
         self.db = read(DATA / "calendar.json", {})
         self.model = Model(self.db)
         self.history = read(DATA / "history.json", {})
+        self.appearances = index_appearances(self.db, self.history)
         self.coaches = read(DATA / "coaches.json", {})
         self.squads = read(DATA / "squads.json", {})
         self.allowed_faces = {i for team in self.squads.values() for i in team}
@@ -68,9 +70,10 @@ class Feed:
         confirmed = {
             t: s for t, s in live.items() if sum(bool(p[3]) for p in s["players"]) == 11
         }
-        return attach(
+        result = attach(
             self.model.detail(m, self.history, self.coaches, confirmed), self.squads
         )
+        return attach_appearances(result, self.appearances, m["date"])
 
 
 feed = Feed()

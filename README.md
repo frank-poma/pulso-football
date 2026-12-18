@@ -10,9 +10,21 @@ Pulso reúne la agenda, la forma de los clubes y los pronósticos de LaLiga, Bun
 4. **En vivo.** Cuando se detecta un partido en juego aparecen el minuto, el marcador, los principales eventos y las estadísticas acumuladas. Los pronósticos cambian con el juego. Las estimaciones de goleadores permanecen identificadas como previas.
 5. **Favoritos.** La estrella guarda el encuentro en el almacenamiento local del navegador. Los favoritos no se sincronizan entre dispositivos.
 
-## Calculadora de cuotas
+## Mi boleto
 
-Toca un porcentaje en la agenda, un círculo en destacados, una opción del top o un mercado en la ficha. Aparece un panel en la esquina inferior derecha. Escribe un importe en tu moneda y una cuota decimal. Se admiten coma y punto. El panel conserva el importe al cambiar la selección durante la sesión. Se cierra con la X o la tecla Esc. Los cálculos se ejecutan en el navegador. Pulso no recibe dinero ni coloca apuestas.
+Toca un porcentaje o una cuota. El boleto se abre abajo a la derecha. Puedes editar cuotas, quitar selecciones y minimizarlo con la flecha, «Añadir otra selección» o Esc. Las selecciones se conservan al navegar entre partidos hasta recargar la página o vaciar el boleto. Se admiten coma y punto. Los cálculos se ejecutan en el navegador. Pulso no recibe dinero ni coloca apuestas.
+
+- **Simple** aplica el mismo importe a cada selección y desglosa el cobro individual. El total supone que todas aciertan.
+- **Combinada** se activa automáticamente al añadir una segunda selección. Aplica un solo importe y exige acertarlas todas. Para partidos distintos multiplica las cuotas sin redondear el cobro intermedio. Con 100 a cuotas 1,85 y 2,10, la cuota combinada es 3,885. El cobro sería 388,50 y la ganancia neta 288,50.
+- **Mismo partido** requiere una cuota conjunta de tu casa porque los resultados pueden estar relacionados. Pulso comprueba que haya al menos un marcador compatible con las selecciones. La casa puede aplicar restricciones adicionales.
+
+## Mercados y fichas de jugadores
+
+En **Mercados** se muestran doble oportunidad, hándicaps de ±0,5, ±1,5 y ±2,5, totales de 0,5 a 5,5 goles, goles por equipo, portería a cero, par o impar y los doce marcadores exactos más probables. Las líneas de medio gol no tienen empate. Se consideran los 90 minutos. Pulso suma las probabilidades de los marcadores que cumplen cada condición según el modelo de goles. En directo se parte del marcador actual y se proyectan los goles restantes.
+
+En **Alineaciones** pulsa una foto o un nombre y despliega cada encuentro. El historial muestra hasta cinco apariciones anteriores del jugador, incluidas las de suplente, en las cinco competiciones cubiertas durante la temporada. ESPN aporta las estadísticas disponibles, con ⚽ para goles y 👟 para asistencias. El resultado muestra primero al equipo del jugador. Los minutos son estimaciones a partir de cambios y expulsiones sin tiempo añadido. Si faltan partidos en el historial, se muestran solo los disponibles.
+
+## Cómo se calculan los importes
 
 | Dato | Cómo se calcula | Ejemplo |
 |---|---|---|
@@ -26,13 +38,13 @@ Toca un porcentaje en la agenda, un círculo en destacados, una opción del top 
 
 Los cobros se redondean a céntimos. No se incluyen impuestos, comisiones, promociones ni devoluciones. La probabilidad implícita no descuenta el margen de la casa. Una probabilidad alta no asegura que la apuesta resulte rentable.
 
-Las cuotas previas llegan desde el marcador de ESPN cuando está disponible el precio de DraftKings. La conversión de cuota americana a decimal es `1 + precio/100` para precios positivos y `1 + 100/abs(precio)` para negativos. Solo se toma la línea más reciente publicada, con una antigüedad máxima de una hora desde la consulta. Para los totales de 2,5 se descartan líneas de 1,5 o 3,5. Los precios pueden cambiar antes del siguiente refresco.
+Las cuotas previas llegan desde el marcador de ESPN cuando está disponible el precio de DraftKings. La conversión de cuota americana a decimal es `1 + precio/100` para precios positivos y `1 + 100/abs(precio)` para negativos. Solo se toma la línea más reciente publicada, con una antigüedad máxima de una hora desde la consulta. Cada precio se asocia a su línea exacta de goles o hándicap. Los precios pueden cambiar antes del siguiente refresco.
 
 Los mercados sin precio, incluidos los individuales y los de directo, permiten escribir una cuota manual o simular con la cuota teórica. La calculadora identifica el origen. Cuando cambia el marcador o se cierra el mercado, vuelve a seleccionar la opción para evitar calcular con una situación anterior.
 
 ## Ejecución local
 
-Se necesitan Python 3.11 o posterior, Node.js 22.12 o posterior y npm. El servidor usa la biblioteca estándar de Python. Desde una terminal con acceso al repositorio privado, ejecuta los siguientes comandos.
+Se necesitan Python 3.11 o posterior, Node.js 22.12 o posterior y npm. El servidor usa la biblioteca estándar de Python. Desde una terminal con acceso al repositorio, ejecuta los siguientes comandos.
 
 ```sh
 git clone https://github.com/frank-poma/pulso-football.git
@@ -50,7 +62,9 @@ Abre [Pulso local](http://localhost:3000). La variable PORT permite elegir otro 
 | Componente | Responsabilidad |
 |---|---|
 | `main.jsx`, `style.css` | Interfaz en React, agenda, filtros, favoritos, análisis y campos tácticos. Vite compila la aplicación y Lucide aporta los iconos. |
-| `MarketTools.jsx`, `markets.css`, `calculation.js` | Reloj compartido, controles de mercado, conversión de entradas y cálculo del cobro. |
+| `MarketTools.jsx`, `markets.css`, `expanded.css`, `calculation.js` | Reloj compartido, boleto y cálculo del cobro. |
+| `options.js` | Probabilidades y compatibilidad de selecciones por marcador. |
+| `player_history.py` | Historial por identificador de jugador y estimación de minutos. |
 | `server.py` | API HTTP, publicación de la interfaz, refresco en segundo plano y lectura de datos locales. |
 | `sync.py`, `prices.py` | Descarga de calendarios y resúmenes de ESPN. Normalización de resultados, cuotas y estadísticas. |
 | `coaches.py`, `portraits.py` | Técnicos y plantillas de FotMob. Enlace de jugadores con sus retratos. |

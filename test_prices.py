@@ -27,20 +27,24 @@ class TestPrices(TestCase):
             quotes([offer], "today"),
             dict(
                 source="DraftKings",
-                prices={"0": 2.05, "1": 3.8, "4": 1.91},
+                prices={"0": 2.05, "1": 3.8, "4": 1.91, "total:under:3.5": 1.83},
                 checked="today",
             ),
         )
         self.assertIsNone(quotes([], "today"))
-        self.assertIsNone(
+        self.assertEqual(
             quotes(
                 [
                     {
                         "provider": {"name": "DraftKings"},
                         "overUnder": 3.5,
+                        "pointSpread": {
+                            "home": {"close": {"odds": "-125", "line": "−1.50"}}
+                        },
                         "total": {"over": {"close": {"odds": "+100"}}},
                     }
                 ],
                 "today",
-            )
+            )["prices"],
+            {"total:over:3.5": 2, "hcp:home:-1.5": 1.8},
         )

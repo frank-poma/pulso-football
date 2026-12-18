@@ -1,3 +1,4 @@
+import { compatible, options } from "./options";
 import React, {
   createContext,
   useContext,
@@ -5,9 +6,21 @@ import React, {
   useEffect,
   useRef,
 } from "react";
-import { Clock3, Calculator, X, RotateCcw } from "lucide-react";
-import { remaining, calculate } from "./calculation";
+import {
+  Clock3,
+  Calculator,
+  X,
+  RotateCcw,
+  Ticket,
+  ChevronDown,
+  ChevronUp,
+  Trash2,
+  Plus,
+  Info,
+} from "lucide-react";
+import { remaining, calculate, combined, readNumber } from "./calculation";
 
+const legKey = (id, k) => JSON.stringify([id, k]);
 const Select = createContext(null);
 const Clock = createContext(0);
 const dec = (n) =>
@@ -15,6 +28,13 @@ const dec = (n) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+const decimalQuote = (n) =>
+  n == null
+    ? "—"
+    : n.toLocaleString("es-ES", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6,
+      });
 const display = (n) => (n == null ? "—" : dec(n));
 
 export function Countdown({ match: m, league = false }) {
@@ -58,7 +78,8 @@ export function MarketButton({
   showPrice = false,
   disabled = false,
 }) {
-  const choose = useContext(Select);
+  const { choose, selected } = useContext(Select);
+  const on = selected.has(legKey(m.id, p.k));
   const now = useContext(Clock);
   const price = getQuote(m, p.k, now);
   const caption = label || p.label;
@@ -67,12 +88,13 @@ export function MarketButton({
     m.status === "post" ||
     (m.status === "pre" && Date.parse(m.date) <= now);
   const title =
-    "Calcular · " +
+    (on ? "Quitar · " : "Añadir al boleto · ") +
     caption +
     (price ? " · Cuota " + dec(price) : " · Introducir cuota");
   return (
     <button
       type="button"
+      aria-pressed={on}
       className={"marketBtn " + className}
       disabled={locked}
       title={locked ? undefined : title}
@@ -86,7 +108,6 @@ export function MarketButton({
           name: caption,
           k: p.k,
           probability: p.prob,
-          trigger: ev.currentTarget,
         });
       }}
     >
@@ -110,240 +131,409 @@ export function MarketTools({
   openMarket,
   children,
 }) {
-  const [selection, select] = useState(null);
+  const [items, setItems] = useState([]);
   const [stake, setStake] = useState("");
-  useEffect(() => select(null), [page, route]);
+  const [groupPrices, setGroupPrices] = useState({});
+  const [mode, setMode] = useState("auto");
+  const [expanded, setExpanded] = useState(false);
   const [now, tick] = useState(Date.now);
+  const listRef = useRef(null);
   useEffect(() => {
     const update = () => tick(Date.now());
     const timer = setInterval(update, 5000);
     window.addEventListener("focus", update);
+    const escape = (e) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+        setExpanded(false);
+    };
+    document.addEventListener("keydown", escape);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", update);
+      document.removeEventListener("keydown", escape);
     };
   }, []);
-  const match = selection && events.find((m) => m.id === selection.id);
-  const close = () => {
-    selection.trigger?.focus({ preventScroll: true });
-    select(null);
+  useEffect(() => setExpanded(false), [page, route]);
+  const selected = new Set(items.map((i) => i.key));
+  const multi = mode === "combo" || (mode === "auto" && items.length > 1);
+  function resetJoint(id) {
+    setGroupPrices((old) => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
+  }
+  function remove(key) {
+    setItems((old) => old.filter((i) => i.key !== key));
+    resetJoint(items.find((i) => i.key === key)?.id);
+    if (items.length <= 2) setMode("auto");
+  }
+  function choose(s) {
+    const key = legKey(s.id, s.k);
+    const previous = items.find((i) => i.key === key);
+    if (
+      previous &&
+      s.status === previous.status &&
+      s.score === previous.score
+    ) {
+      if (expanded) remove(key);
+      else setExpanded(true);
+      return;
+    }
+    const match = events.find((x) => x.id === s.id);
+    setItems((old) => [
+      { ...s, key, fixture: describe(match) },
+      ...old.filter((i) => i.key !== key),
+    ]);
+    resetJoint(s.id);
+    setExpanded(true);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }
+  function update(key, patch) {
+    setItems((old) => old.map((i) => (i.key === key ? { ...i, ...patch } : i)));
+  }
+  const legs = items.map((item) => {
+    const m = events.find((x) => x.id === item.id);
+    const { k, status, score } = item;
+    const valid =
+      !!m &&
+      m.status === status &&
+      canPredict(m) &&
+      openMarket(m, k) &&
+      (!m.live || m.live.score.join("-") === score);
+    const prob = !valid
+      ? null
+      : typeof k === "number"
+        ? [
+            ...values(m),
+            m.extra,
+            100 - m.extra,
+            m.homeMore,
+            100 - m.homeMore,
+            m.awayMore,
+            100 - m.awayMore,
+          ][k]
+        : k.startsWith("player-")
+          ? item.probability
+          : options(m)[k]?.prob;
+    const fair =
+      prob > 0 && prob < 100
+        ? decimalQuote(Math.round(100000 / prob) / 1000)
+        : null;
+    const quote = valid ? getQuote(m, k, now) : null;
+    const input =
+      item.manual ?? (item.model ? fair || "" : quote ? dec(quote) : "");
+    const source =
+      item.manual != null
+        ? "Manual"
+        : item.model
+          ? "Teórica"
+          : quote
+            ? m.offer.source +
+              " · " +
+              new Date(m.offer.checked).toLocaleTimeString("es-ES", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : "Sin cuota";
+    return {
+      ...item,
+      m,
+      prob,
+      valid,
+      fair,
+      input,
+      source,
+      calc: calculate(stake, input),
+    };
+  });
+  const groups = Array.from(new Set(legs.map((i) => i.id))).map((id) => {
+    const members = legs.filter((i) => i.id === id);
+    const joint = multi && members.length > 1;
+    const keys = members.map((i) => i.k);
+    const valid = members.every((i) => i.valid);
+    const conflict = valid && joint && !compatible(members[0].m, keys);
+    const price = joint ? groupPrices[id] || "" : members[0].input;
+    return { id, members, joint, conflict, valid, price };
+  });
+  const prices = multi ? groups.map((g) => g.price) : legs.map((l) => l.input);
+  const ok = groups.every((g) => g.valid && !g.conflict);
+  const stakeOK = calculate(stake, "2").stakeOK;
+  const stakeTotal = stakeOK
+    ? (Math.round(readNumber(stake) * 100) * (multi ? 1 : legs.length)) / 100
+    : null;
+  const result =
+    ok && (multi || legs.length === 1) ? combined(stake, prices) : {};
+  const ready = ok && prices.every((p) => calculate(stake, p).priceOK);
+  const payout = multi
+    ? result.payout
+    : ready && stakeOK
+      ? legs.reduce((a, l) => a + l.calc.payout, 0)
+      : null;
+  const profit = multi
+    ? result.profit
+    : payout != null
+      ? payout - stakeTotal
+      : null;
+  const clear = () => {
+    setItems([]);
+    setMode("auto");
+    setGroupPrices({});
+    setStake("");
   };
+  const totalLabel = multi
+    ? "Cuota combinada"
+    : items.length === 1
+      ? "Cuota decimal"
+      : "Importe total";
+  const totalValue =
+    multi || items.length === 1
+      ? decimalQuote(result.price)
+      : display(stakeTotal);
+  const unavailable = groups.some((g) => !g.valid || g.conflict);
   return (
     <Clock.Provider value={now}>
-      <Select.Provider value={select}>
+      <Select.Provider value={{ choose, selected }}>
         {children}
-        {match && (
-          <Ticket
-            key={[
-              match.id,
-              selection.k,
-              selection.status,
-              selection.score,
-            ].join("/")}
-            {...{
-              selection,
-              match,
-              close,
-              stake,
-              setStake,
-              now,
-              describe,
-              values,
-              canPredict,
-              openMarket,
-            }}
-          />
-        )}
+        {items.length > 0 &&
+          (!expanded ? (
+            <button className="ticketPill" onClick={() => setExpanded(true)}>
+              <Ticket size={18} /> Mi boleto <b>{items.length}</b>
+              {(multi || items.length === 1) && result.price && (
+                <strong>× {decimalQuote(result.price)}</strong>
+              )}
+              <ChevronUp size={16} />
+            </button>
+          ) : (
+            <aside className="ticket" role="dialog" aria-label="Mi boleto">
+              <div className="ticketTop spaced">
+                <h2>
+                  <Ticket size={21} />
+                  Mi boleto <span>{legs.length}</span>
+                </h2>
+                <div>
+                  <button
+                    title="Vaciar boleto"
+                    aria-label="Vaciar boleto"
+                    onClick={clear}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                  <button
+                    title="Minimizar boleto"
+                    aria-label="Minimizar boleto"
+                    onClick={() => setExpanded(false)}
+                  >
+                    <ChevronDown size={21} />
+                  </button>
+                </div>
+              </div>
+              <div className="betModes">
+                {["Simple", "Combinada"].map((label, i) => (
+                  <button
+                    key={label}
+                    aria-pressed={multi === !!i}
+                    onClick={() => setMode(i ? "combo" : "single")}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="slipScroll" ref={listRef}>
+                {groups.map((g) => (
+                  <div className="betGroup" key={g.id}>
+                    <div className="betGame">{g.members[0].fixture}</div>
+                    {g.members.map((l) => (
+                      <div className="leg" key={l.key}>
+                        <div className="legTitle">
+                          <strong>{l.name}</strong>
+                          {l.valid && (
+                            <b>
+                              {l.prob === 100
+                                ? ">99"
+                                : l.prob === 0
+                                  ? "<1"
+                                  : String(l.prob).replace(".", ",")}
+                              %
+                            </b>
+                          )}
+                          <button
+                            onClick={() => remove(l.key)}
+                            aria-label={"Quitar " + l.name}
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                        {!l.valid ? (
+                          <div className="invalid">
+                            Partido o marcador actualizado. Vuelve a seleccionar
+                            el mercado.
+                          </div>
+                        ) : (
+                          !g.joint && (
+                            <>
+                              <div className="legPrice">
+                                <div>
+                                  <small>{l.source}</small>
+                                  {l.manual != null || l.model ? (
+                                    <button
+                                      onClick={() =>
+                                        update(l.key, {
+                                          manual: null,
+                                          model: false,
+                                        })
+                                      }
+                                    >
+                                      <RotateCcw size={11} />
+                                      Restablecer
+                                    </button>
+                                  ) : (
+                                    l.fair && (
+                                      <button
+                                        title="Usar cuota teórica de Pulso"
+                                        onClick={() =>
+                                          update(l.key, { model: true })
+                                        }
+                                      >
+                                        Usar teórica {l.fair}
+                                      </button>
+                                    )
+                                  )}
+                                </div>
+                                <input
+                                  aria-label={"Cuota de " + l.name}
+                                  inputMode="decimal"
+                                  value={l.input}
+                                  placeholder="Cuota"
+                                  maxLength={10}
+                                  onChange={(e) =>
+                                    update(l.key, {
+                                      manual: e.target.value,
+                                      model: false,
+                                    })
+                                  }
+                                />
+                              </div>
+                              {l.input && !l.calc.priceOK && (
+                                <small className="invalid">
+                                  La cuota debe ser mayor que 1 y tener hasta
+                                  tres decimales.
+                                </small>
+                              )}
+                              {!multi && legs.length > 1 && (
+                                <small>
+                                  Cobro individual · {display(l.calc.payout)}
+                                </small>
+                              )}
+                            </>
+                          )
+                        )}
+                      </div>
+                    ))}
+                    {g.joint &&
+                      g.valid &&
+                      (g.conflict ? (
+                        <p className="invalid">
+                          Estas opciones no pueden acertarse juntas. Quita una o
+                          cambia a Simple.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="legPrice">
+                            <label htmlFor={"joint" + g.id}>
+                              Cuota conjunta
+                            </label>
+                            <input
+                              id={"joint" + g.id}
+                              inputMode="decimal"
+                              placeholder="Cuota"
+                              maxLength={10}
+                              value={g.price}
+                              onChange={(e) =>
+                                setGroupPrices((old) => ({
+                                  ...old,
+                                  [g.id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                          {g.price && !calculate(stake, g.price).priceOK && (
+                            <small className="invalid">
+                              Revisa la cuota conjunta.
+                            </small>
+                          )}
+                          <small>
+                            Para el mismo encuentro, usa la cuota combinada que
+                            ofrece tu casa.
+                          </small>
+                        </>
+                      ))}
+                  </div>
+                ))}
+              </div>
+              <button className="addPick" onClick={() => setExpanded(false)}>
+                <Plus size={14} />
+                Añadir otra selección
+              </button>
+              <div className="stakeRow">
+                <label htmlFor="importe">
+                  {!multi && items.length > 1
+                    ? "Importe por apuesta"
+                    : "Importe"}
+                </label>
+                <input
+                  id="importe"
+                  value={stake}
+                  placeholder="0,00"
+                  autoComplete="off"
+                  inputMode="decimal"
+                  maxLength={11}
+                  onChange={(e) => setStake(e.target.value)}
+                />
+              </div>
+              {stake && !stakeOK && (
+                <small className="invalid">
+                  Usa un importe positivo y hasta dos decimales.
+                </small>
+              )}
+              <div className="ticketTotals" aria-live="polite">
+                <div className="spaced">
+                  {totalLabel}
+                  <strong>{totalValue}</strong>
+                </div>
+                {(multi || items.length === 1) && result.implied != null && (
+                  <div className="spaced">
+                    Probabilidad implícita
+                    <b>
+                      {result.implied < 0.01 ? "<0,01" : dec(result.implied)}%
+                    </b>
+                  </div>
+                )}
+                <div className="spaced">
+                  Ganancia neta<b>{display(profit)}</b>
+                </div>
+                <div className="spaced highlight">
+                  {multi ? "Cobro combinado" : "Cobro total"}
+                  <strong>{display(payout)}</strong>
+                </div>
+              </div>
+              <small className="slipHelp">
+                <Info size={13} />
+                {unavailable
+                  ? "Revisa las selecciones marcadas."
+                  : result.overflow
+                    ? "Reduce las cuotas o el importe para calcular con precisión."
+                    : !ready
+                      ? "Completa todas las cuotas para calcular."
+                      : multi && legs.length < 2
+                        ? "Añade una segunda selección para combinar."
+                        : multi
+                          ? "Simulación si aciertas todas. El cobro incluye tu importe."
+                          : "Simulación si aciertas. El cobro incluye tu importe."}
+              </small>
+            </aside>
+          ))}
       </Select.Provider>
     </Clock.Provider>
-  );
-}
-
-function Ticket({
-  selection: s,
-  match: m,
-  close,
-  stake,
-  setStake,
-  now,
-  describe,
-  values,
-  canPredict,
-  openMarket,
-}) {
-  const [manual, setManual] = useState(null);
-  const [model, setModel] = useState(false);
-  const panel = useRef(null);
-  useEffect(() => {
-    panel.current.focus({ preventScroll: true });
-  }, []);
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
-        close();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [close]);
-  const valid =
-    m.status === s.status &&
-    canPredict(m) &&
-    openMarket(m, s.k) &&
-    (!m.live || m.live.score.join("-") === s.score);
-  const prob =
-    typeof s.k === "number"
-      ? [
-          ...values(m),
-          m.extra,
-          100 - m.extra,
-          m.homeMore,
-          100 - m.homeMore,
-          m.awayMore,
-          100 - m.awayMore,
-        ][s.k]
-      : s.probability;
-  const fair = prob > 0 && prob < 100 ? 100 / prob : null;
-  const quote = getQuote(m, s.k, now);
-  const input = manual ?? (model && fair ? dec(fair) : quote ? dec(quote) : "");
-  const { priceOK, stakeOK, payout, profit, implied } = calculate(stake, input);
-  const restore = () => {
-    setManual(null);
-    setModel(false);
-  };
-  const timed =
-    m.offer &&
-    new Date(m.offer.checked).toLocaleTimeString("es-ES", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  return (
-    <aside
-      tabIndex={-1}
-      ref={panel}
-      className="ticket"
-      role="dialog"
-      aria-label="Calculadora de apuestas"
-    >
-      <div className="spaced">
-        <h2>
-          <Calculator size={19} />
-          Calculadora de cuota
-        </h2>
-        <button
-          className="square"
-          aria-label="Cerrar calculadora"
-          onClick={close}
-        >
-          <X size={17} />
-        </button>
-      </div>
-      <div className="pickSummary">
-        <small>
-          {describe(m)}
-          {m.live ? " · " + m.live.label : ""}
-        </small>
-        <div className="spaced">
-          <strong>{s.name}</strong>
-          {valid && (
-            <b className="green">
-              {prob === 100 ? ">99" : prob === 0 ? "<1" : prob}%
-            </b>
-          )}
-        </div>
-      </div>
-      {!valid ? (
-        <p>
-          El estado del partido ha cambiado. Selecciona una opción actualizada.
-        </p>
-      ) : (
-        <>
-          <div className="ticketInputs">
-            <label>
-              Importe
-              <input
-                placeholder="0,00"
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={11}
-                value={stake}
-                onChange={(e) => setStake(e.target.value)}
-              />
-            </label>
-            <label>
-              Cuota decimal
-              <input
-                placeholder="Ej. 1,85"
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={10}
-                value={input}
-                onChange={(e) => {
-                  setManual(e.target.value);
-                  setModel(false);
-                }}
-              />
-            </label>
-          </div>
-          <div className="quoteInfo">
-            {manual !== null
-              ? "Cuota manual"
-              : model
-                ? "Simulación con cuota teórica"
-                : quote
-                  ? m.offer.source + " vía ESPN · Consulta " + timed
-                  : "Sin cuota publicada. Ingresa la de tu casa."}
-            {(manual !== null || model) && (
-              <button
-                onClick={restore}
-                title="Restablecer cuota"
-                aria-label="Restablecer cuota"
-              >
-                <RotateCcw size={14} />
-              </button>
-            )}
-          </div>
-          {((input && !priceOK) || (stake && !stakeOK)) && (
-            <div className="invalid">
-              {input && !priceOK
-                ? "Cuota mayor que 1, hasta 100.000 y tres decimales."
-                : "Importe positivo de hasta 10 millones y dos decimales."}
-            </div>
-          )}
-          <div className="ticketStats">
-            <div className="spaced">
-              Probabilidad implícita
-              <b>{implied == null ? "—" : dec(implied) + "%"}</b>
-            </div>
-            <div className="spaced">
-              Cuota teórica de Pulso
-              {fair ? (
-                <button
-                  onClick={() => {
-                    setManual(null);
-                    setModel(true);
-                  }}
-                >
-                  Usar {dec(fair)}
-                </button>
-              ) : (
-                "—"
-              )}
-            </div>
-          </div>
-          <div className="returns" aria-live="polite">
-            <div className="spaced">
-              Cobro si aciertas<b>{display(payout)}</b>
-            </div>
-            <div className="spaced">
-              Ganancia neta<b>{display(profit)}</b>
-            </div>
-          </div>
-          <small>
-            El cobro incluye tu importe. Si fallas, pierdes lo apostado. Solo
-            simulación.
-          </small>
-        </>
-      )}
-    </aside>
   );
 }

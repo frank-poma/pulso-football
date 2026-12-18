@@ -41,3 +41,28 @@ export function calculate(inputStake, inputPrice) {
     profit: total === null ? null : (total - cents) / 100,
   };
 }
+
+// Multiply decimal prices as integers, rounding only the final return.
+export function combined(stakeText, legs) {
+  const stake = readNumber(stakeText);
+  if (!legs.length || legs.some((price) => !calculate("1", price).priceOK))
+    return {};
+  let numerator = 1n,
+    denominator = 1n;
+  for (const price of legs) {
+    numerator *= BigInt(Math.round(readNumber(price, 3) * 1000));
+    denominator *= 1000n;
+  }
+  const price = Number((numerator * 1000000n) / denominator) / 1e6;
+  if (!Number.isFinite(price) || price > 1e10) return { overflow: true };
+  const result = { price, implied: 100 / price };
+  if (!(stake > 0 && stake <= 1e7)) return result;
+  const cents = BigInt(Math.round(stake * 100));
+  const payout = (cents * numerator + denominator / 2n) / denominator;
+  if (payout > BigInt(Number.MAX_SAFE_INTEGER)) return { overflow: true };
+  return {
+    ...result,
+    payout: Number(payout) / 100,
+    profit: Number(payout - cents) / 100,
+  };
+}

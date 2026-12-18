@@ -143,114 +143,6 @@
 .rank:hover svg {
   color: var(--lime);
 }
-.ticket {
-  background: #181c21;
-  position: fixed;
-  z-index: 30;
-  bottom: 22px;
-  right: 22px;
-  width: min(350px, calc(100vw - 24px));
-  border: 1px solid #39424b;
-  border-radius: 18px;
-  padding: 18px 20px;
-  box-shadow:
-    0 15px 60px #0009,
-    0 3px 8px #0005;
-  max-height: calc(100dvh - 36px);
-  overflow: auto;
-  outline: none;
-  font-variant-numeric: tabular-nums;
-}
-.ticket h2 {
-  font-size: 17px;
-}
-.ticket .square {
-  width: 27px;
-  height: 27px;
-}
-.pickSummary {
-  border-top: 1px solid var(--line);
-  margin-top: 14px;
-  padding-top: 14px;
-}
-.pickSummary .spaced {
-  margin-top: 5px;
-  font-size: 15px;
-  gap: 9px;
-}
-.ticketInputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 17px;
-}
-.ticketInputs label {
-  font-size: 12px;
-  color: #bec6d1;
-  min-width: 0;
-}
-.ticketInputs input {
-  width: 100%;
-  margin-top: 6px;
-  padding: 11px 12px;
-  background: #0f1216;
-  border: 1px solid #343b45;
-  color: white;
-  border-radius: 9px;
-  font-size: 16px;
-  font-weight: 600;
-}
-.ticketInputs input:focus {
-  outline: none;
-  border-color: var(--lime);
-}
-.quoteInfo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  font-size: 11px;
-  color: #b2bbca;
-}
-.quoteInfo button {
-  color: var(--lime);
-  padding: 4px 7px;
-}
-.invalid {
-  color: #ffb3a5;
-  font-size: 12px;
-}
-.ticketStats {
-  font-size: 13px;
-  color: #c6cdd6;
-  margin: 9px 0 15px;
-}
-.ticketStats .spaced + .spaced {
-  margin-top: 10px;
-}
-.ticketStats button {
-  color: var(--lime);
-  font-size: 12px;
-}
-.returns {
-  border-radius: 11px;
-  background: #242f24;
-  padding: 13px;
-  margin: 12px 0 10px;
-  font-size: 13px;
-}
-.returns .spaced + .spaced {
-  margin-top: 7px;
-  color: var(--lime);
-}
-.returns b {
-  font-size: 15px;
-}
-.ticket > small {
-  font-size: 11px;
-  line-height: 1.5;
-  display: block;
-}
 @media (min-width: 541px) and (max-width: 780px) {
   .pick {
     align-items: flex-start;
@@ -288,10 +180,6 @@
   .prediction {
     padding: 2px;
   }
-  .ticket {
-    bottom: max(12px, env(safe-area-inset-bottom));
-    right: 12px;
-  }
 }
 @media (max-width: 540px) {
   .kick .countdown {
@@ -322,15 +210,5 @@
   .metrics .marketBtn {
     font-size: 13px;
     gap: 6px;
-  }
-  .ticket {
-    padding: 15px 16px;
-  }
-  .pickSummary {
-    padding-top: 10px;
-    margin-top: 10px;
-  }
-  .ticketInputs {
-    margin-top: 12px;
   }
 }

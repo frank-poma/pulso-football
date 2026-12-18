@@ -38,10 +38,20 @@ def quotes(offers, checked):
                 .lstrip("ou")
                 .strip()
             )
-            if line not in ("2.5", "2.50"):
+            line = line.rstrip("0")
+            if line not in {str(k / 2) for k in range(1, 12, 2)}:
                 continue
             price = decimal_price(current.get("odds"))
             if price:
-                prices[str(index)] = price
+                prices[str(index) if line == "2.5" else f"total:{side}:{line}"] = price
+        for side in ("home", "away"):
+            item = (offer.get("pointSpread") or {}).get(side) or {}
+            current = item.get("close") or {}
+            line = (
+                str(current.get("line", "")).replace("−", "-").lstrip("+").rstrip("0")
+            )
+            price = decimal_price(current.get("odds"))
+            if price and line in {"-2.5", "-1.5", "-0.5", "0.5", "1.5", "2.5"}:
+                prices[f"hcp:{side}:{line}"] = price
         if prices:
             return dict(source=source, prices=prices, checked=checked)

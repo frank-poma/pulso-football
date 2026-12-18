@@ -36,6 +36,8 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import { MarketTools, MarketButton, Countdown } from "./MarketTools";
 import "./markets.css";
+import "./expanded.css";
+import { options, filterMarkets, compatible } from "./options";
 
 const comps = {
   "eng.1": "Premier League",
@@ -133,6 +135,8 @@ const markets = [
 ];
 const values = (m) => [...m.p, m.btts, m.over, 100 - m.over, 100 - m.btts];
 function pick(m, k = -1) {
+  if (typeof k === "string")
+    return options(m)[k] || { k, prob: 0, label: "Resuelto" };
   const v = values(m);
   if (k == -1)
     k = v.reduce(
@@ -283,6 +287,20 @@ function About({ close, data }) {
         La probabilidad implícita es 100 dividido entre la cuota, sin ajustar el
         margen de la casa. La cuota teórica se obtiene dividiendo 100 entre el
         porcentaje de Pulso y sirve para simular.
+      </p>
+      <h3>Simples y combinadas</h3>
+      <p>
+        En Simple, el importe se aplica a cada selección por separado. En
+        Combinada, se apuesta un único importe y deben acertarse todas.
+        Multiplicamos las cuotas de partidos distintos. Si eliges varios
+        mercados del mismo encuentro, introduce la cuota conjunta de tu casa
+        porque los resultados pueden estar relacionados.
+      </p>
+      <p>
+        Desde Mercados puedes explorar hándicaps, doble oportunidad, goles,
+        portería a cero, par o impar y marcadores exactos. En Alineaciones,
+        pulsa un jugador para consultar hasta cinco apariciones anteriores en
+        las competiciones de Pulso.
       </p>
       <h3>Modelo de goles</h3>
       <p>
@@ -774,20 +792,31 @@ function Board({ page, events, saved, toggle, go }) {
               ))}
             </Menu>
             <Menu
-              label={market === -1 ? "Mercados" : markets[market]}
+              label={
+                market === -1
+                  ? "Mercados"
+                  : markets[market] ||
+                    filterMarkets.find(([k]) => k === market)?.[1]
+              }
               active={market !== -1}
               icon={<ListFilter size={17} />}
             >
-              {["Mejor pronóstico", ...markets].map((v, i) => (
+              {[
+                ...["Mejor pronóstico", ...markets].map((label, i) => [
+                  i - 1,
+                  label,
+                ]),
+                ...filterMarkets,
+              ].map(([i, v]) => (
                 <button
                   key={i}
                   onClick={() => {
                     setLimit(15);
-                    setMarket(i - 1);
+                    setMarket(i);
                   }}
                 >
                   {v}
-                  {market === i - 1 && <Check size={15} />}
+                  {market === i && <Check size={15} />}
                 </button>
               ))}
             </Menu>
@@ -937,13 +966,15 @@ const canPredict = (m) =>
     ? Date.parse(m.date) > Date.now()
     : !!active(m) && m.live.available && !outdated(m);
 const openMarket = (m, k) =>
-  !m.live ||
-  !(
-    ([3, 6].includes(k) && m.hg > 0 && m.ag > 0) ||
-    ([4, 5].includes(k) && m.hg + m.ag >= 3)
-  );
+  typeof k === "string" && !k.startsWith("player-")
+    ? Boolean(options(m)[k])
+    : !m.live ||
+      !(
+        ([3, 6].includes(k) && m.hg > 0 && m.ag > 0) ||
+        ([4, 5].includes(k) && m.hg + m.ag >= 3)
+      );
 const shownPct = (m, v) =>
-  m.live && v === 100 ? ">99%" : m.live && v === 0 ? "<1%" : pct(v);
+  v === 100 ? ">99%" : v === 0 ? "<1%" : pct(String(v).replace(".", ","));
 function ranking(m) {
   if (!enough(m) || !canPredict(m)) return [];
   const groups = [
@@ -994,38 +1025,16 @@ function ranking(m) {
       );
     }
   }
-  // Every selected market must still hold for at least one common final score.
-  // The grid checks compatibility only. Probabilities come from the model.
-  const h = m.hg || 0,
-    a = m.ag || 0,
-    limit = Math.abs(h - a) + 4;
-  let possible = [];
-  for (let x = 0; x <= limit; x++)
-    for (let y = 0; y <= limit; y++) {
-      const f = h + x,
-        b = a + y;
-      possible.push([
-        f > b,
-        f === b,
-        f < b,
-        f * b > 0,
-        f + b >= 3,
-        f + b < 3,
-        f * b === 0,
-        x + y > 0,
-        x + y === 0,
-        x > 0,
-        x === 0,
-        y > 0,
-        y === 0,
-      ]);
-    }
   const ranked = [];
   for (const option of candidates.sort((a, b) => b.prob - a.prob)) {
     if (ranked.some((p) => p.group === option.group)) continue;
-    const keep = possible.filter((row) => row[option.k]);
-    if (!keep.length) continue;
-    possible = keep;
+    if (
+      !compatible(
+        m,
+        [...ranked, option].map((p) => p.k),
+      )
+    )
+      continue;
     ranked.push(option);
     if (ranked.length === 3) break;
   }
@@ -1266,7 +1275,7 @@ function LiveView({ m, help }) {
   );
 }
 
-function Overview({ m, sides, help }) {
+function Overview({ m, sides, help, more }) {
   if (!m.live && !canPredict(m))
     return (
       <div className="card padded">
@@ -1332,6 +1341,9 @@ function Overview({ m, sides, help }) {
             </MarketButton>
           ))}
         </div>
+        <button className="moreMarkets" onClick={more}>
+          Hándicap y más mercados <ArrowRight size={15} />
+        </button>
         <button className="textbtn" onClick={help}>
           <Info size={16} /> Cómo se calculan los porcentajes
         </button>
@@ -1468,79 +1480,307 @@ const roleOrder = {
   "3-2-4-1": "2134569078",
   "4-2-2-2": "3124569078",
 };
-function Lineups({ sides }) {
+const statLabels = {
+  totalGoals: "Goles",
+  goalAssists: "Asistencias",
+  totalShots: "Tiros",
+  shotsOnTarget: "Tiros a puerta",
+  offsides: "Fueras de juego",
+  foulsCommitted: "Faltas cometidas",
+  foulsSuffered: "Faltas recibidas",
+  yellowCards: "Amarillas",
+  redCards: "Rojas",
+  ownGoals: "Autogoles",
+  saves: "Paradas",
+  shotsFaced: "Tiros recibidos",
+  goalsConceded: "Goles encajados",
+  subIns: "Entradas de suplente",
+  appearances: "Apariciones",
+};
+function PlayerProfile({ profile, close }) {
+  const {
+    player: [id, name, num],
+    side,
+  } = profile;
+  const games = side.recentPlayers?.[id] || [];
+  const sum = (key) => games.reduce((n, g) => n + (g.stats[key] || 0), 0);
   return (
-    <div className="columns">
-      {sides.map((s) => {
-        const { lineup: l, confirmed, reference: r } = s;
-        const roster = (l?.players || []).filter((p) => p[3]);
-        const order = roleOrder[l?.shape];
-        const players =
-          order && roster.length === 11
-            ? [roster[0], ...Array.from(order, (n) => roster[Number(n) || 10])]
-            : roster;
-        const lines = [1, ...(l?.shape || "").split("-").map(Number)];
-        const valid =
-          players.length === 11 && lines.reduce((a, b) => a + b) === 11;
-        let start = 0;
-        return (
-          <div key={s.team} className="card padded">
-            <div className="spaced">
-              <Club t={s.team} />
-              <b className="green">{l?.shape}</b>
+    <Dialog close={close}>
+      <section className="profile">
+        <div className="profileHeader">
+          <Face name={name} num={num} id={side.faces?.[id]} />
+          <div>
+            <h2>{name}</h2>
+            <Club t={side.team} />
+          </div>
+        </div>
+        <div className="profileTotals">
+          {[
+            ["Partidos", games.length],
+            ["Goles", sum("totalGoals")],
+            ["Asistencias", sum("goalAssists")],
+            ["Tiros", sum("totalShots")],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <b>{v}</b>
+              <small>{k}</small>
             </div>
-            {!l ? (
-              <p>Alineación pendiente de publicación.</p>
-            ) : (
-              <>
-                <p>
-                  {confirmed ? (
-                    "Once publicado por ESPN"
-                  ) : (
-                    <>
-                      Último once, {day(r.date)} ante{" "}
-                      {short(r.h === s.team ? r.a : r.h)}.{" "}
-                      <b>Sin confirmar para este partido.</b>
-                    </>
+          ))}
+        </div>
+        <h3>Últimas cinco apariciones</h3>
+        <p>Pulsa cada partido para ver el detalle · Temporada actual</p>
+        {!games.length && <p>Sin apariciones registradas.</p>}
+        {games.map((g) => {
+          const home = g.team === g.home,
+            opponent = home ? g.away : g.home;
+          const [x, y] = home ? g.result : [...g.result].reverse();
+          const stats = g.stats;
+          return (
+            <details className="appearance" key={g.id}>
+              <summary>
+                <Logo id={opponent} size={27} />
+                <div className="opponent">
+                  <b>
+                    {short(opponent)} · {home ? "L" : "V"}
+                  </b>
+                  <small>
+                    {day(g.date)} · {comps[g.competition]}
+                  </small>
+                </div>
+                <div className="badges">
+                  {stats.totalGoals > 0 && (
+                    <span
+                      title="Goles"
+                      aria-label={stats.totalGoals + " goles"}
+                    >
+                      ⚽ {stats.totalGoals}
+                    </span>
                   )}
-                </p>
-                {valid ? (
-                  <div className="pitch">
-                    {lines.map((n, i) => (
-                      <div className="line" key={i}>
-                        {players
-                          .slice(start, (start += n))
-                          .map(([id, name, num]) => (
-                            <div className="player" title={name} key={id}>
-                              <Face
-                                key={s.faces?.[id] || id}
-                                id={s.faces?.[id]}
-                                name={name}
-                                num={num}
-                              />
-                              <span>{name.split(" ").slice(-1)}</span>
-                            </div>
-                          ))}
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                <details className="squad" open={!valid}>
-                  <summary>
-                    Nombres completos <ChevronDown size={16} />
-                  </summary>
-                  {players.map((p) => (
-                    <div key={p[0]}>
-                      {p[2]} · {p[1]}
+                  {stats.goalAssists > 0 && (
+                    <span
+                      title="Asistencias"
+                      aria-label={stats.goalAssists + " asistencias"}
+                    >
+                      👟 {stats.goalAssists}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={
+                    "resultTag " + (x > y ? "win" : x < y ? "loss" : "")
+                  }
+                >
+                  {x}–{y}
+                </span>
+                <ChevronDown size={14} />
+              </summary>
+              <div className="roleInfo">
+                {g.starter ? "Titular" : "Suplente"} ·{" "}
+                {g.minutes == null
+                  ? "Minutos sin confirmar"
+                  : g.minutes === 0
+                    ? "<1 min"
+                    : g.minutes + " min"}{" "}
+                {g.changes.length > 0 && " · Cambio " + g.changes.join(" / ")}
+                {g.sentOff.length > 0 &&
+                  " · Expulsión " + g.sentOff.join(" / ")}
+              </div>
+              <dl>
+                {Object.entries(statLabels)
+                  .filter(
+                    ([k]) =>
+                      stats[k] != null && (k !== "shotsFaced" || stats[k] > 0),
+                  )
+                  .map(([k, label]) => (
+                    <div key={k}>
+                      <dt>{label}</dt>
+                      <dd>{stats[k]}</dd>
                     </div>
                   ))}
-                </details>
-              </>
-            )}
-          </div>
-        );
-      })}
+              </dl>
+            </details>
+          );
+        })}
+        <small className="profileKey">
+          ⚽ Gol · 👟 Asistencia · L local · V visitante. El marcador muestra
+          primero al equipo del jugador. Minutos estimados sin añadido, según
+          sustituciones y expulsiones de ESPN.
+        </small>
+      </section>
+    </Dialog>
+  );
+}
+function ExtraMarkets({ m }) {
+  const [group, change] = state("Hándicap");
+  if (!canPredict(m) || !enough(m))
+    return (
+      <div className="card padded">
+        Mercados en pausa o con datos insuficientes.
+      </div>
+    );
+  const all = Object.values(options(m));
+  const groups = [...new Set(["Hándicap", ...all.map((p) => p.group)])];
+  const current = groups.includes(group) ? group : groups[0];
+  const explanations = {
+    Hándicap:
+      "Suma la ventaja o desventaja al marcador final. Con −1,5 el equipo debe ganar por al menos dos goles. Con +1,5 puede perder por uno.",
+    "Doble oportunidad":
+      "Aciertas si se cumple cualquiera de los dos resultados elegidos.",
+    "Marcador exacto":
+      "Los doce marcadores con mayor probabilidad. El equipo local aparece primero.",
+    "Goles totales":
+      "Goles entre los dos equipos. Más de 3,5 requiere al menos cuatro.",
+    "Goles por equipo": "Solo cuentan los goles del equipo elegido.",
+    "Portería a cero": "El equipo seleccionado termina sin encajar goles.",
+    "Par o impar":
+      "Se suman los goles de los dos equipos. El cero cuenta como par.",
+  };
+  return (
+    <div className="card padded expandedMarkets">
+      <div className="spaced">
+        <h2>
+          <ListFilter /> Mercados del partido
+        </h2>
+        <small>90 min</small>
+      </div>
+      <div className="marketTabs">
+        {groups.map((g) => (
+          <button
+            className={g === current ? "chosen" : ""}
+            key={g}
+            aria-pressed={g === current}
+            onClick={() => change(g)}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+      <p>{explanations[current]}</p>
+      <div className="spaced marketClubs">
+        <Club t={m.h} />
+        <Club t={m.a} />
+      </div>
+      <div
+        className={"catalog " + (current === "Marcador exacto" ? "exact" : "")}
+      >
+        {all
+          .filter((p) => p.group === current)
+          .map((p) => (
+            <MarketButton key={p.k} m={m} p={p} showPrice>
+              <span>{p.label}</span>
+              <b>{shownPct(m, p.prob)}</b>
+            </MarketButton>
+          ))}
+      </div>
+      <small>
+        El porcentaje es una estimación de Pulso. El icono de calculadora indica
+        que puedes introducir tu cuota.
+      </small>
     </div>
+  );
+}
+
+function Lineups({ sides }) {
+  const [profile, selectPlayer] = state(null);
+  return (
+    <>
+      {profile && (
+        <PlayerProfile profile={profile} close={() => selectPlayer(null)} />
+      )}
+      <p className="playerHint">
+        <UserRound size={15} /> Pulsa un jugador para ver sus últimos cinco
+        partidos.
+      </p>
+
+      <div className="columns">
+        {sides.map((s) => {
+          const { lineup: l, confirmed, reference: r } = s;
+          const roster = (l?.players || []).filter((p) => p[3]);
+          const order = roleOrder[l?.shape];
+          const players =
+            order && roster.length === 11
+              ? [
+                  roster[0],
+                  ...Array.from(order, (n) => roster[Number(n) || 10]),
+                ]
+              : roster;
+          const lines = [1, ...(l?.shape || "").split("-").map(Number)];
+          const valid =
+            players.length === 11 && lines.reduce((a, b) => a + b) === 11;
+          let start = 0;
+          return (
+            <div key={s.team} className="card padded">
+              <div className="spaced">
+                <Club t={s.team} />
+                <b className="green">{l?.shape}</b>
+              </div>
+              {!l ? (
+                <p>Alineación pendiente de publicación.</p>
+              ) : (
+                <>
+                  <p>
+                    {confirmed ? (
+                      "Once publicado por ESPN"
+                    ) : (
+                      <>
+                        Último once, {day(r.date)} ante{" "}
+                        {short(r.h === s.team ? r.a : r.h)}.{" "}
+                        <b>Sin confirmar para este partido.</b>
+                      </>
+                    )}
+                  </p>
+                  {valid ? (
+                    <div className="pitch">
+                      {lines.map((n, i) => (
+                        <div className="line" key={i}>
+                          {players
+                            .slice(start, (start += n))
+                            .map(([id, name, num]) => (
+                              <button
+                                className="player"
+                                title={name}
+                                key={id}
+                                aria-label={"Estadísticas de " + name}
+                                onClick={() =>
+                                  selectPlayer({
+                                    player: [id, name, num],
+                                    side: s,
+                                  })
+                                }
+                              >
+                                <Face
+                                  key={s.faces?.[id] || id}
+                                  id={s.faces?.[id]}
+                                  name={name}
+                                  num={num}
+                                />
+                                <span>{name.split(" ").slice(-1)}</span>
+                              </button>
+                            ))}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <details className="squad" open={!valid}>
+                    <summary>
+                      Nombres completos <ChevronDown size={16} />
+                    </summary>
+                    {players.map((p) => (
+                      <button
+                        key={p[0]}
+                        onClick={() => selectPlayer({ player: p, side: s })}
+                      >
+                        {p[2]} · {p[1]}
+                      </button>
+                    ))}
+                  </details>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 function Scorers({ sides, m }) {
@@ -1578,7 +1818,10 @@ function Scorers({ sides, m }) {
                         <MarketButton
                           m={m}
                           p={{
-                            k: "player-" + p.name,
+                            k:
+                              "player-" +
+                              (s.team === m.h ? "home:" : "away:") +
+                              p.name,
                             label: "Marca " + p.name + " si juega",
                             prob: p.chance,
                           }}
@@ -1743,8 +1986,9 @@ const sections = [
   "Estadísticas",
   "Goleadores",
   "Entrenadores",
+  "Mercados",
 ];
-const contents = [Overview, Lineups, Stats, Scorers, Coaches];
+const contents = [Overview, Lineups, Stats, Scorers, Coaches, ExtraMarkets];
 function Detail({ m, back, help, ...props }) {
   const [tab, set] = state(m.live ? -1 : 0),
     [details, load] = state(),
@@ -1843,7 +2087,13 @@ function Detail({ m, back, help, ...props }) {
           <button
             key={v}
             className={tab === i ? "current" : ""}
-            onClick={() => set(i)}
+            onClick={(ev) => {
+              set(i);
+              ev.currentTarget.scrollIntoView({
+                block: "nearest",
+                inline: "nearest",
+              });
+            }}
           >
             {v}
           </button>
@@ -1857,7 +2107,7 @@ function Detail({ m, back, help, ...props }) {
           </button>
         </div>
       ) : details || tab === -1 ? (
-        <Content {...details} m={m} help={help} />
+        <Content {...details} m={m} help={help} more={() => set(5)} />
       ) : (
         <p>Consultando la ficha…</p>
       )}
