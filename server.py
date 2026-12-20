@@ -103,6 +103,38 @@ def updater():
         time.sleep(300)
 
 
+def api_response(path, accept_gzip=False):
+    db = feed
+    if re.fullmatch(r"/api/portrait/\d+", path):
+        pid = path.split("/")[-1]
+        image = portrait(pid) if pid in db.allowed_faces else None
+        return (200 if image else 204), {
+            "Content-Type": "image/png",
+            "Cache-Control": "public, max-age=604800" if image else "max-age=600",
+        }, image or b""
+
+    headers = {"Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8"}
+    match_id = path.split("/")[-1]
+    if path == "/api/fixtures":
+        result = db.list()
+    elif re.fullmatch(r"/api/actions/\d+", path) and match_id in db.completed:
+        m = db.completed[match_id]
+        try:
+            result = dict(game=m, actions=replay(m["l"], m["id"], m["h"], m["a"]))
+        except Exception:
+            logging.exception("Replay unavailable")
+            return 502, headers, b'{"error":"Replay unavailable"}'
+    elif re.fullmatch(r"/api/fixtures/\d+", path) and match_id in db.upcoming:
+        result = db.detail(match_id)
+    else:
+        return 404, headers, b'{"error":"Not found"}'
+    body = json.dumps(result, separators=(",", ":"), ensure_ascii=False).encode()
+    if accept_gzip:
+        body = gzip.compress(body, compresslevel=3)
+        headers["Content-Encoding"] = "gzip"
+    return 200, headers, body
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kw):
         super().__init__(*args, directory=str(BASE / "dist"), **kw)
@@ -111,46 +143,10 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if not path.startswith("/api/"):
             return super().do_GET()
-        db = feed
-        if re.fullmatch(r"/api/portrait/\d+", path):
-            pid = path.split("/")[-1]
-            image = portrait(pid) if pid in db.allowed_faces else None
-            self.send_response(200 if image else 204)
-            self.send_header("Content-Type", "image/png")
-            self.send_header("Content-Length", str(len(image or b"")))
-            self.send_header(
-                "Cache-Control", "public, max-age=604800" if image else "max-age=600"
-            )
-            self.end_headers()
-            if image:
-                self.wfile.write(image)
-            return
-        if path == "/api/fixtures":
-            result = db.list()
-        elif (
-            re.fullmatch(r"/api/actions/\d+", path)
-            and path.split("/")[-1] in db.completed
-        ):
-            m = db.completed[path.split("/")[-1]]
-            try:
-                result = dict(game=m, actions=replay(m["l"], m["id"], m["h"], m["a"]))
-            except Exception:
-                logging.exception("Replay unavailable")
-                return self.send_error(502)
-        elif (
-            re.fullmatch(r"/api/fixtures/\d+", path)
-            and path.split("/")[-1] in db.upcoming
-        ):
-            result = db.detail(path.split("/")[-1])
-        else:
-            return self.send_error(404)
-        body = json.dumps(result, separators=(",", ":"), ensure_ascii=False).encode()
-        self.send_response(200)
-        if "gzip" in self.headers.get("Accept-Encoding", ""):
-            body = gzip.compress(body, compresslevel=3)
-            self.send_header("Content-Encoding", "gzip")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        status, headers, body = api_response(path, "gzip" in self.headers.get("Accept-Encoding", ""))
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

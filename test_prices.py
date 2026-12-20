@@ -48,3 +48,19 @@ class TestPrices(TestCase):
             )["prices"],
             {"total:over:3.5": 2, "hcp:home:-1.5": 1.8},
         )
+
+    def test_live_prices_never_use_closing_lines(self):
+        offer = {
+            "provider": {"name": "DraftKings"},
+            "moneyline": {"home": {"close": {"odds": "+175"}, "live": {"odds": "OFF"}}},
+            "overUnder": 2.5,
+            "total": {
+                "over": {"live": {"odds": "+125", "line": "o6.5"}},
+                "under": {"live": {"odds": "-120"}},
+            },
+            "pointSpread": {"home": {"live": {"line": "+3.5", "odds": "+475"}}},
+        }
+        self.assertEqual(
+            quotes([offer], "now", live=True)["prices"],
+            {"total:over:6.5": 2.25, "hcp:home:3.5": 5.75},
+        )

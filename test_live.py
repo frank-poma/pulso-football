@@ -98,6 +98,24 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result["live"]["stats"][1], {})
         self.assertTrue(result["live"]["available"])
 
+    def test_live_prices_require_matching_score(self):
+        self.game["offer"] = {"prices": {"0": 3.0}}
+        teams = [
+            dict(id="10", homeAway="home", score="1"),
+            dict(id="20", homeAway="away", score="0"),
+        ]
+        self.summary["header"] = {"competitions": [{**self.board, "competitors": teams}]}
+        self.summary["odds"] = [{
+            "provider": {"name": "Example"},
+            "moneyline": {"home": {"live": {"odds": "-125"}}},
+        }]
+        stamp = now().isoformat()
+        result = snapshot(self.game, self.board, self.summary, stamp)
+        self.assertTrue(result["offer"]["live"])
+        self.assertEqual(result["offer"]["prices"], {"0": 1.8})
+        teams[0]["score"] = "2"
+        self.assertIsNone(snapshot(self.game, self.board, self.summary, stamp)["offer"])
+
     def test_refresh_through_full_time(self):
         tracker = Tracker()
 

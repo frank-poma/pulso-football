@@ -1,3 +1,5 @@
+import { combined, theoreticalPrice } from "./calculation.js";
+import { getQuote } from "./liveMarkets.js";
 import { options } from "./options.js";
 
 export function localDay(date) {
@@ -6,11 +8,12 @@ export function localDay(date) {
   return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join("-");
 }
 
-export function dayGroups(events, now) {
+export function dayGroups(events, now, league = "") {
   const days = new Map();
   const seen = new Set();
   for (const m of events) {
     if (
+      (league && m.l !== league) ||
       m.status !== "pre" ||
       !m.timeValid ||
       !(Date.parse(m.date) > now) ||
@@ -25,6 +28,10 @@ export function dayGroups(events, now) {
     days.get(date).push(m);
   }
   return days;
+}
+
+export function eligibleDates(days) {
+  return [...days.keys()].filter((d) => days.get(d).length >= 2).sort();
 }
 
 // Different market pools prevent the same strongest pick from filling every card.
@@ -48,7 +55,65 @@ const pools = [
     "clean:away",
   ],
 ];
-export function proposals(matches) {
+
+export const levels = [
+  {
+    name: "Menor riesgo",
+    rule: "Cuota mínima 1,40",
+    accepts: (price) => price >= 1.4,
+  },
+  {
+    name: "Riesgo medio",
+    rule: "Cuota mayor que 2,00",
+    accepts: (price) => price > 2,
+  },
+  { name: "Mayor riesgo", rule: "", accepts: () => true },
+];
+
+// Match the ticket's precision and its all-or-nothing use of theoretical odds.
+function quoteCard(legs) {
+  const simulate = legs.some((leg) => leg.price == null);
+  const { price } = combined(
+    "",
+    legs.map((leg) =>
+      String(simulate ? theoreticalPrice(leg.prob) : leg.price),
+    ),
+  );
+  return { price, simulate };
+}
+
+function bestCard(candidates, index, size, maxProbability) {
+  const chosen = [];
+  let best = null;
+  // Candidates are sorted by probability. Skip entire branches once even
+  // repeating the strongest remaining leg cannot beat the current card.
+  function search(start, probability) {
+    const remaining = size - chosen.length;
+    if (!remaining) {
+      if (probability > maxProbability) return;
+      const { price, simulate } = quoteCard(chosen);
+      if (!price || !levels[index].accepts(price)) return;
+      const legs = [...chosen].sort(
+        (a, b) => Date.parse(a.m.date) - Date.parse(b.m.date),
+      );
+      best = { index, legs, probability, price, simulate };
+      return;
+    }
+    for (let i = start; i <= candidates.length - remaining; i++) {
+      const leg = candidates[i];
+      const upper = probability * (leg.prob / 100) ** remaining;
+      if (best && upper <= best.probability + 1e-12) break;
+      if (chosen.some((p) => p.m.id === leg.m.id)) continue;
+      chosen.push(leg);
+      search(i + 1, probability * (leg.prob / 100));
+      chosen.pop();
+    }
+  }
+  search(0, 1);
+  return best;
+}
+
+export function proposals(matches, now = Date.now()) {
   if (matches.length < 2) return [];
   const used = new Map();
   const cards = [];
@@ -57,38 +122,35 @@ export function proposals(matches) {
     for (const m of matches) {
       const markets = options(m);
       const base = [...m.p, m.btts, m.over, 100 - m.over, 100 - m.btts];
-      const best = pool
-        .map((k) => ({
-          m,
-          k,
-          prob: typeof k === "number" ? base[k] : markets[k]?.prob,
-        }))
-        .filter(
-          (p) =>
-            p.prob > 0 &&
-            p.prob < 100 &&
-            (index !== 2 || p.prob <= 55) &&
-            !used.get(m.id)?.has(p.k),
+      for (const k of pool) {
+        const prob = typeof k === "number" ? base[k] : markets[k]?.prob;
+        if (
+          !(prob > 0 && prob < 100) ||
+          (index === 2 && prob > 55) ||
+          used.get(m.id)?.has(k)
         )
-        .sort((a, b) => b.prob - a.prob)[0];
-      if (best) candidates.push(best);
+          continue;
+        candidates.push({ m, k, prob, price: getQuote(m, k, now) });
+      }
     }
     candidates.sort(
       (a, b) => b.prob - a.prob || Date.parse(a.m.date) - Date.parse(b.m.date),
     );
-    const legs = candidates
-      .slice(0, index + 2)
-      .sort((a, b) => Date.parse(a.m.date) - Date.parse(b.m.date));
-    if (legs.length < 2) continue;
-    for (const { m, k } of legs) {
+    const limit = cards.at(-1)?.probability ?? 1;
+    let card;
+    for (
+      let size = Math.min(index + 2, matches.length);
+      size >= 2 && !card;
+      size--
+    ) {
+      card = bestCard(candidates, index, size, limit);
+    }
+    if (!card) continue;
+    for (const { m, k } of card.legs) {
       if (!used.has(m.id)) used.set(m.id, new Set());
       used.get(m.id).add(k);
     }
-    const probability = legs.reduce(
-      (product, p) => (product * p.prob) / 100,
-      1,
-    );
-    cards.push({ legs, probability });
+    cards.push(card);
   }
-  return cards.sort((a, b) => b.probability - a.probability);
+  return cards;
 }

@@ -2,21 +2,22 @@ import datetime as dt, json, re, time, concurrent.futures as cf
 from sync import DATA, get, now, save, read
 
 
-def refresh():
+def refresh(*, limit=None):
     file = DATA / "coaches.json"
     coaches = read(file, {})
     squads_file = DATA / "squads.json"
     squads = read(squads_file, {})
 
-    def coach(pair):
-        team, path = pair
-        if (
+    def due(team):
+        return not (
             team in squads
             and team in coaches
             and "source" in coaches[team]
             and (now() - dt.datetime.fromisoformat(coaches[team]["updated"])).days < 3
-        ):
-            return
+        )
+
+    def coach(pair):
+        team, path = pair
         time.sleep(1.2)
         try:
             html = get("https://www.fotmob.com" + path).decode()
@@ -80,8 +81,10 @@ def refresh():
         except Exception as e:
             print("Error", team, e, flush=True)
 
+    clubs = read(DATA / "clubs.json", {})
+    pending = [(team, path) for team, path in clubs.items() if due(team)]
     with cf.ThreadPoolExecutor(2) as pool:
-        for i, _ in enumerate(pool.map(coach, read(DATA / "clubs.json", {}).items())):
+        for i, _ in enumerate(pool.map(coach, pending[:limit])):
             if i % 10 == 9:
                 save(squads_file, squads.copy())
     save(file, coaches)

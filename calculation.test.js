@@ -181,3 +181,149 @@ test("Ordena por probabilidad conjunta, con un mercado por partido y sin duplica
     }
   }
 });
+
+import { getQuote, liveRanking } from "./liveMarkets.js";
+import { eligibleDates } from "./daily.js";
+
+test("El calendario, las tres propuestas y sus cuotas se limitan a la liga elegida", () => {
+  const now = Date.parse("2030-04-02T12:00:00Z");
+  const games = ["esp.1", "eng.1", "eng.1", "esp.1", "esp.1", "ger.1"].map(
+    (l, i) =>
+      fixture(i, i < 3 ? "2030-04-03T13:00Z" : "2030-04-04T13:00Z", { l }),
+  );
+  for (const league of ["esp.1", "eng.1"]) {
+    const days = dayGroups(games, now, league);
+    const dates = eligibleDates(days);
+    assert.equal(dates.length, 1);
+    const cards = proposals(days.get(dates[0]));
+    assert.equal(cards.length, 3);
+    for (const card of cards)
+      assert.ok(
+        card.legs.every(
+          ({ m }) => m.l === league && localDay(m.date) === dates[0],
+        ),
+      );
+  }
+  assert.deepEqual(eligibleDates(dayGroups(games, now, "ger.1")), []);
+  assert.equal(eligibleDates(dayGroups(games, now)).length, 2);
+});
+
+const liveTime = Date.parse("2030-06-03T17:13:00Z");
+function inPlay(hg, ag, prices = {}) {
+  const checked = new Date(liveTime).toISOString();
+  return fixture("live", "2030-06-03T16:00:00Z", {
+    hg,
+    ag,
+    status: "in",
+    goals: [0.63, 0.45],
+    p: [60, 21, 19],
+    live: { checked, available: true },
+    offer: { live: true, checked, score: [hg, ag], prices, source: "Test" },
+  });
+}
+test("Con tres o más goles de ventaja, el top descarta la victoria y sus equivalentes", () => {
+  for (const [hg, ag] of [
+    [3, 0],
+    [0, 3],
+    [6, 2],
+    [2, 7],
+  ]) {
+    const m = inPlay(hg, ag);
+    // Even a candidate inside the usual probability window must be suppressed.
+    const primary = [
+      { k: hg > ag ? 0 : 2, prob: 65, group: "Resultado final" },
+    ];
+    const top = liveRanking(m, primary, liveTime);
+    assert.ok(top.length > 0 && top.length <= 3);
+    assert.ok(
+      top.every((p) => typeof p.k === "string" && !p.k.endsWith(":-0.5")),
+    );
+    assert.ok(
+      compatible(
+        m,
+        top.map((p) => p.k),
+      ),
+    );
+    assert.ok(top.every((p) => p.prob >= 55 && 100 / p.prob >= 1.4));
+    assert.equal(new Set(top.map((p) => p.group)).size, top.length);
+  }
+  assert.ok(
+    liveRanking(
+      inPlay(2, 0),
+      [{ k: 0, prob: 65, group: "Resultado final" }],
+      liveTime,
+    ).some((p) => p.k === 0),
+  );
+});
+test("Una cuota en vivo exige marcador y hora vigentes, y mejora la cuota teórica", () => {
+  const key = "total:over:6.5";
+  const m = inPlay(5, 1, { [key]: 1.81 });
+  const top = liveRanking(m, [], liveTime);
+  assert.equal(top[0].k, key);
+  assert.equal(top[0].price, 1.81);
+  assert.ok(top[0].edge > 0);
+  assert.equal(getQuote(m, 7, liveTime), 1.81);
+  assert.equal(getQuote(m, key, liveTime + 46000), null);
+  assert.equal(getQuote({ ...m, ag: 2 }, key, liveTime), null);
+  assert.equal(
+    getQuote({ ...m, offer: { ...m.offer, live: false } }, key, liveTime),
+    null,
+  );
+  for (const price of [1.1, 1.41]) {
+    const low = inPlay(5, 1, { [key]: price });
+    assert.ok(!liveRanking(low, [], liveTime).some((p) => p.k === key));
+  }
+  assert.deepEqual(liveRanking(m, [], liveTime + 96000), []);
+  assert.deepEqual(
+    liveRanking({ ...m, goals: [0.01, 0.01], offer: null }, [], liveTime),
+    [],
+  );
+});
+
+test("Aplica el mínimo de cada nivel a la cuota total que llega al boleto", () => {
+  const now = Date.parse("2030-04-02T12:00Z");
+  const date = "2030-04-02T16:00Z";
+  function priced(id, low, medium) {
+    const prices = {};
+    for (const k of ["dc:1X", "dc:X2", "total:over:1.5", "total:under:3.5"])
+      prices[k] = low;
+    for (const k of [0, 2, 3, 4, 5, 6]) prices[k] = medium;
+    return fixture(id, date, {
+      offer: { checked: new Date(now).toISOString(), prices, source: "Test" },
+    });
+  }
+  const a = priced("a", 1.12, 1.25);
+  const b = priced("b", 1.25, 1.6);
+  const exact = proposals([a, b], now);
+  assert.deepEqual(
+    exact.map((c) => c.index),
+    [0, 2],
+  );
+  assert.equal(exact[0].price, 1.4);
+  assert.equal(exact[0].simulate, false);
+  const above = proposals([a, priced("b", 1.24, 1.61)], now);
+  assert.deepEqual(
+    above.map((c) => c.index),
+    [1, 2],
+  );
+  assert.equal(above[0].price, 2.0125);
+  assert.equal(above[0].simulate, false);
+  assert.equal(above[1].index, 2);
+});
+
+test("Busca mercados alternativos si las favoritas quedan debajo del mínimo teórico", () => {
+  const matches = ["a", "b"].map((id) =>
+    fixture(id, "2030-04-03T17:00Z", {
+      p: [84, 12, 4],
+      goals: [2.4, 0.6],
+      over: 58,
+      btts: 42,
+    }),
+  );
+  const [low, medium, high] = proposals(matches);
+  assert.ok(low.simulate && low.price >= 1.4);
+  assert.ok(medium.simulate && medium.price > 2);
+  assert.ok(!low.legs.every((l) => l.k === "dc:1X"));
+  assert.ok(!medium.legs.every((l) => l.k === 0));
+  assert.ok(high.legs.every((l) => l.prob <= 55));
+});

@@ -212,3 +212,45 @@
     gap: 6px;
   }
 }
+
+.rankValue {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rankValue small {
+  font-size: 11px;
+}
+.rankValue .livePrice {
+  color: #f5f8fd;
+  background: #303840;
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.liveCriteria {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.liveCriteria span {
+  background: #222931;
+  font-size: 11px;
+  color: #c5ced9;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.liveCriteria + .rankList {
+  margin-top: 5px;
+}
+.rankEmpty {
+  font-size: 13px;
+}
+.choice .priceEdge {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.35;
+}

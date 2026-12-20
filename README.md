@@ -12,7 +12,9 @@ Pulso reúne la agenda, la forma de los clubes y los pronósticos de LaLiga, Bun
 
 ## Combinadas del día
 
-En **Combinadas** (`/#combinadas`) se abre la primera fecha disponible. El calendario usa la zona horaria del dispositivo. Cada propuesta incluye solo partidos de un mismo día, con hora confirmada, pendientes de inicio y con al menos tres partidos previos por club. Si quedan menos de dos, se ofrece otra fecha sin mezclar jornadas.
+En **Combinadas** (`/#combinadas`) se abre la primera fecha disponible. Elige **Todas las ligas** o una competición para filtrar el calendario y las tres propuestas. Si tu fecha no tiene suficientes partidos, el filtro busca la siguiente jornada disponible de esa liga. El calendario usa la zona horaria del dispositivo. Cada propuesta incluye solo partidos de un mismo día, con hora confirmada, pendientes de inicio y con al menos tres partidos previos por club. Si quedan menos de dos, se ofrece otra fecha sin mezclar jornadas.
+
+La cuota total de **Menor riesgo** debe ser de al menos 1,40. La de **Riesgo medio** debe superar 2,00. **Mayor riesgo** conserva sus criterios sin mínimo de cuota. Pulso busca las selecciones de mayor probabilidad que cumplan el mínimo de cada nivel y muestra un aviso si no encuentra una combinación válida.
 
 Se generan hasta tres propuestas, con un máximo de dos, tres y cuatro partidos respectivamente. La primera considera doble oportunidad y totales de 1,5 o 3,5. La segunda usa victorias, ambos anotan y totales de 2,5. La tercera añade empates, hándicaps y mercados por equipo, limitando cada selección al 55 % como máximo. Dentro de cada grupo se priorizan las probabilidades más altas, con una sola selección por partido y sin repetir una selección entre tarjetas.
 
@@ -56,7 +58,17 @@ Los cobros se redondean a céntimos. No se incluyen impuestos, comisiones, promo
 
 Las cuotas previas llegan desde el marcador de ESPN cuando está disponible el precio de DraftKings. La conversión de cuota americana a decimal es `1 + precio/100` para precios positivos y `1 + 100/abs(precio)` para negativos. Solo se toma la línea más reciente publicada, con una antigüedad máxima de una hora desde la consulta. Cada precio se asocia a su línea exacta de goles o hándicap. Los precios pueden cambiar antes del siguiente refresco.
 
-Los mercados sin precio, incluidos los individuales y los de directo, permiten escribir una cuota manual o simular con la cuota teórica. La calculadora identifica el origen. Cuando cambia el marcador o se cierra el mercado, vuelve a seleccionar la opción para evitar calcular con una situación anterior.
+En directo, Pulso consulta las líneas de ESPN identificadas como activas durante el juego. Solo usa cuotas de los últimos 45 segundos cuando coinciden el marcador y los equipos. Con tres o más goles de diferencia se retira el resultado final del top. Las líneas de hándicap y de goles se amplían según el marcador.
+
+El top en vivo exige un 55 % de probabilidad estimada y una cuota mínima de 1,40. Prioriza las ofertas que superan la cuota teórica. Para ordenarlas suma a la probabilidad estimada hasta diez puntos de diferencia favorable frente a la probabilidad implícita. Si faltan ofertas, puede mostrar referencias marcadas como «Teórica». El top puede quedar vacío.
+
+Los mercados sin precio permiten escribir una cuota manual o simular con la cuota teórica. La calculadora identifica el origen. Cuando cambia el marcador o se cierra el mercado, vuelve a seleccionar la opción para evitar calcular con una situación anterior.
+
+## Despliegue en Vercel
+
+[Pulso en producción](https://pulso-football-woad.vercel.app/) usa un solo proyecto de Vercel. Vite publica la interfaz y `api/pulso.py` sirve las rutas de `/api` con Python 3.12. Para desplegar desde la raíz del repositorio, vincula el proyecto existente con `npx vercel link` y ejecuta `npx vercel deploy --prod`.
+
+Con la página abierta, el navegador consulta la agenda cada 12 segundos. La función revisa el directo cuando recibe esas consultas. Una tarea diaria de Vercel solicita la agenda también en días sin visitas. Cuando han pasado 30 minutos desde la última actualización, la función refresca los calendarios y procesa lotes de historial y plantillas. La caché regional de Vercel puede caducar. Si falta, Pulso parte de los JSON incluidos en el despliegue y recupera las novedades de los proveedores. El primer acceso tras un período de inactividad puede mostrar la última copia disponible mientras se actualiza.
 
 ## Ejecución local
 
@@ -87,6 +99,7 @@ Abre [Pulso local](http://localhost:3000). La variable PORT permite elegir otro 
 | `coaches.py`, `portraits.py` | Técnicos y plantillas de FotMob. Enlace de jugadores con sus retratos. |
 | `model.py` | Predicción previa, estadísticas de cada ficha y prueba retrospectiva. |
 | `ActionPitch.jsx`, `action.css`, `ball.py` | Campo en perspectiva, reproducción y normalización de coordenadas por jugada. |
+| `liveMarkets.js` | Vigencia de cuotas y selección de mercados destacados durante el partido. |
 | `live.py` | Detección del estado del partido, minuto, eventos y predicciones para el tiempo restante. |
 | `test_*.py`, `calculation.test.js` | Pruebas del modelo, integridad de la muestra, transiciones en vivo, cuotas y cuentas atrás. |
 

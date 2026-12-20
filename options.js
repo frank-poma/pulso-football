@@ -111,7 +111,22 @@ export function options(m) {
   add("dc:1X", "1X · Local o empate", dc, 100 - m.p[2]);
   add("dc:X2", "X2 · Empate o visitante", dc, 100 - m.p[0]);
   add("dc:12", "12 · Sin empate", dc, 100 - m.p[1]);
-  for (const line of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) {
+  const live = m.status === "in";
+  const margin = live ? Math.max(2.5, Math.abs(h - a) + 1.5) : 2.5;
+  const lastTotal = live ? Math.max(5.5, h + a + 3.5) : 5.5;
+  const lines = new Set();
+  for (let line = -margin; line <= margin; line++) lines.add(line);
+  const totalsToShow = new Set();
+  for (let line = 0.5; line <= lastTotal; line++) totalsToShow.add(line);
+  if (live && m.offer?.live) {
+    for (const key of Object.keys(m.offer.prices)) {
+      const [kind, side, line] = key.split(":");
+      if (kind === "hcp")
+        lines.add(side === "home" ? Number(line) : -Number(line));
+      if (kind === "total") totalsToShow.add(Number(line));
+    }
+  }
+  for (const line of [...lines].sort((a, b) => a - b)) {
     for (const [side, name, value] of [
       ["home", "Local", line],
       ["away", "Visitante", -line],
@@ -131,7 +146,7 @@ export function options(m) {
       );
     }
   }
-  for (const n of [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]) {
+  for (const n of [...totalsToShow].sort((a, b) => a - b)) {
     if (n > h + a)
       for (const side of ["over", "under"]) {
         const index = side === "over" ? 4 : 5;
@@ -148,7 +163,8 @@ export function options(m) {
     ["home", "Local", h, a],
     ["away", "Visitante", a, h],
   ]) {
-    for (const n of [0.5, 1.5, 2.5, 3.5]) {
+    const limit = live ? Math.max(3.5, scored + 2.5) : 3.5;
+    for (let n = 0.5; n <= limit; n++) {
       if (scored > n) continue;
       for (const direction of ["over", "under"])
         add(

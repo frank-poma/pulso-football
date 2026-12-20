@@ -42,6 +42,8 @@ export function calculate(inputStake, inputPrice) {
   };
 }
 
+export const theoreticalPrice = (prob) => Math.round(100000 / prob) / 1000;
+
 // Multiply decimal prices as integers, rounding only the final return.
 export function combined(stakeText, legs) {
   const stake = readNumber(stakeText);

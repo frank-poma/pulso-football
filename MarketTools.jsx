@@ -1,3 +1,5 @@
+import { getQuote } from "./liveMarkets.js";
+export { getQuote } from "./liveMarkets.js";
 import { localDay } from "./daily";
 import { compatible, options } from "./options";
 import React, {
@@ -23,7 +25,13 @@ import {
   Plus,
   Info,
 } from "lucide-react";
-import { remaining, calculate, combined, readNumber } from "./calculation";
+import {
+  remaining,
+  calculate,
+  combined,
+  readNumber,
+  theoreticalPrice,
+} from "./calculation";
 
 const legKey = (id, k) => JSON.stringify([id, k]);
 const Select = createContext(null);
@@ -61,24 +69,11 @@ export function Countdown({ match: m, league = false }) {
   );
 }
 
-export function getQuote(m, k, now) {
-  const offer = m.offer;
-  if (
-    m.status !== "pre" ||
-    !offer ||
-    !Number.isFinite(Date.parse(offer.checked)) ||
-    Date.parse(m.date) <= now ||
-    now - Date.parse(offer.checked) > 3600000
-  )
-    return null;
-  return offer.prices[k] || null;
-}
-
 export function useMarketClock() {
   return useContext(Clock);
 }
 
-export const theoreticalPrice = (prob) => Math.round(100000 / prob) / 1000;
+export { theoreticalPrice };
 
 export function ComboButton({ legs, day, simulate }) {
   const { selected, loadCombo } = useContext(Select);
@@ -183,6 +178,7 @@ export function MarketTools({
   values,
   canPredict,
   openMarket,
+  renderConsultation,
   children,
 }) {
   const [items, setItems] = useState([]);
@@ -388,6 +384,10 @@ export function MarketTools({
     <Clock.Provider value={now}>
       <Select.Provider value={{ choose, selected, loadCombo }}>
         {children}
+        {renderConsultation?.({
+          ticketVisible: items.length > 0,
+          ticketExpanded: items.length > 0 && expanded,
+        })}
         {items.length > 0 &&
           (!expanded ? (
             <button className="ticketPill" onClick={() => setExpanded(true)}>

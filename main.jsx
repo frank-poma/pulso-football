@@ -42,16 +42,16 @@ import {
   Countdown,
   ComboButton,
   useMarketClock,
-  getQuote,
   theoreticalPrice,
   decimalQuote,
 } from "./MarketTools";
 import "./markets.css";
+import Consultation from "./Consultation";
 import "./expanded.css";
 import "./daily.css";
 import { ActionPitch, Replay } from "./ActionPitch";
-import { localDay, dayGroups, proposals } from "./daily";
-import { combined } from "./calculation";
+import { localDay, dayGroups, eligibleDates, levels, proposals } from "./daily";
+import { liveRanking, minPrice, minProbability } from "./liveMarkets";
 import { options, filterMarkets, compatible } from "./options";
 
 const comps = {
@@ -810,19 +810,26 @@ function dailyLabel(m, k) {
     .replace(/^Local\b/, () => short(m.h))
     .replace(/^Visitante\b/, () => short(m.a));
 }
-function ComboCard({ card, index, day, now }) {
-  const { probability } = card;
+function ComboCard({ card, index, day }) {
+  const level = levels[index];
+  if (!card)
+    return (
+      <article className={"dailyCard tier" + index}>
+        <div className="riskHead">
+          <h2>{level.name}</h2>
+        </div>
+        <p className="comboUnavailable">
+          {level.rule && <strong>{level.rule}. </strong>}
+          No hay una combinada disponible para este nivel. Prueba otra fecha o
+          liga.
+        </p>
+      </article>
+    );
+  const { probability, price, simulate } = card;
   const legs = card.legs.map((p) => ({
     ...p,
     label: dailyLabel(p.m, p.k),
-    price: getQuote(p.m, p.k, now),
   }));
-  const simulate = legs.some((p) => !p.price);
-  const { price } = combined(
-    "",
-    legs.map((p) => String(simulate ? theoreticalPrice(p.prob) : p.price)),
-  );
-  const level = ["Menor riesgo", "Riesgo medio", "Mayor riesgo"][index];
   const percent = (probability * 100).toLocaleString("es-ES", {
     maximumFractionDigits: 1,
   });
@@ -836,10 +843,11 @@ function ComboCard({ card, index, day, now }) {
                 <i key={i} className={index >= i ? "on" : ""} />
               ))}
             </span>
-            {level}
+            {level.name}
           </div>
           <h2>{legs.length} partidos</h2>
           <small>Probabilidad conjunta</small>
+          {level.rule && <small className="comboRule">{level.rule}</small>}
         </div>
         <div
           className="comboPercent"
@@ -908,18 +916,32 @@ function ComboCard({ card, index, day, now }) {
 function Daily({ events }) {
   const now = useMarketClock();
   const today = localDay(now);
-  const days = dayGroups(events, now);
-  const available = [...days.keys()]
-    .filter((d) => days.get(d).length >= 2)
-    .sort();
-  const [selected, select] = state(() => available[0] || today);
+  const [league, setLeague] = state("");
+  const days = dayGroups(events, now, league);
+  const available = eligibleDates(days);
+  const [selected, setSelected] = state(() => available[0] || today);
+  const preferredDay = ref(selected);
+  function select(d) {
+    preferredDay.current = d;
+    setSelected(d);
+  }
   const date = selected < today ? today : selected;
   const fixtures = days.get(date) || [];
-  const cards = proposals(fixtures);
+  const cards = proposals(fixtures, now);
   const last = [today, date, ...days.keys()].sort().at(-1);
   const start = [today, shiftDay(date, -3)].sort().at(-1);
   const next = available.find((d) => d > date) || available[0];
   const week = Array.from({ length: 7 }, (_, i) => shiftDay(start, i));
+  function switchLeague(id) {
+    if (id === league) return;
+    const dates = eligibleDates(dayGroups(events, now, id));
+    setLeague(id);
+    // Automatic jumps (e.g. to the next Champions League round) should
+    // not advance the user's preferred date in every other league.
+    setSelected(
+      dates.find((d) => d >= preferredDay.current) || dates[0] || date,
+    );
+  }
   return (
     <section className="daily">
       <div className="dailyHead">
@@ -949,6 +971,23 @@ function Daily({ events }) {
           />
         </label>
       </div>
+      <div
+        className="chips dailyLeagues"
+        role="group"
+        aria-label="Liga de las combinadas"
+      >
+        {["", ...Object.keys(comps)].map((id) => (
+          <button
+            key={id}
+            className={league === id ? "selected" : ""}
+            aria-pressed={league === id}
+            onClick={() => switchLeague(id)}
+          >
+            {id ? <Logo id={id} size={20} /> : <LayoutGrid size={16} />}
+            {comps[id] || "Todas las ligas"}
+          </button>
+        ))}
+      </div>
       <div className="dailyWeek" aria-label="Fechas">
         <button
           aria-label="Día anterior"
@@ -967,6 +1006,12 @@ function Daily({ events }) {
               aria-pressed={date === d}
               disabled={d > last}
               onClick={() => select(d)}
+              aria-label={
+                longDay(noon) +
+                " · " +
+                count +
+                (count === 1 ? " partido" : " partidos")
+              }
               title={longDay(noon) + " · " + count + " partidos"}
             >
               <span>
@@ -991,7 +1036,7 @@ function Daily({ events }) {
           <ChevronRight size={19} />
         </button>
       </div>
-      <div className="daySummary">
+      <div className="daySummary" aria-live="polite">
         <strong>
           {title(
             fmt(date + "T12:00", {
@@ -1003,7 +1048,7 @@ function Daily({ events }) {
         </strong>
         <span>
           <Clock3 size={14} />
-          Hora local · {fixtures.length}{" "}
+          {league ? comps[league] + " · " : ""}Hora local · {fixtures.length}{" "}
           {fixtures.length === 1
             ? "partido disponible"
             : "partidos disponibles"}
@@ -1011,8 +1056,13 @@ function Daily({ events }) {
       </div>
       {cards.length ? (
         <div className="dailyGrid">
-          {cards.map((card, i) => (
-            <ComboCard key={i} card={card} index={i} day={date} now={now} />
+          {levels.map((level, i) => (
+            <ComboCard
+              key={level.name}
+              card={cards.find((card) => card.index === i)}
+              index={i}
+              day={date}
+            />
           ))}
         </div>
       ) : (
@@ -1024,9 +1074,15 @@ function Daily({ events }) {
               : "No hay combinadas para esta fecha"}
           </h2>
           <p>
-            Se necesitan al menos dos partidos del mismo día con horario
+            Se necesitan al menos dos partidos
+            {league ? " de " + comps[league] : ""} del mismo día con horario
             confirmado, datos suficientes y pendientes de inicio.
           </p>
+          {league && !next && (
+            <button className="primary" onClick={() => switchLeague("")}>
+              Ver todas las ligas <ArrowRight size={16} />
+            </button>
+          )}
           {next && (
             <button className="primary" onClick={() => select(next)}>
               Ver combinadas del {day(next + "T12:00")} <ArrowRight size={16} />
@@ -1299,7 +1355,7 @@ const openMarket = (m, k) =>
       );
 const shownPct = (m, v) =>
   v === 100 ? ">99%" : v === 0 ? "<1%" : pct(String(v).replace(".", ","));
-function ranking(m) {
+function ranking(m, now) {
   if (!enough(m) || !canPredict(m)) return [];
   const groups = [
     ["Resultado final", [0, 1, 2]],
@@ -1311,44 +1367,7 @@ function ranking(m) {
       .filter((k) => openMarket(m, k))
       .map((k) => ({ ...pick(m, k), group })),
   );
-  if (active(m)) {
-    // Do not repeat an outcome already covered by total goals or BTTS.
-    if (m.hg + m.ag !== 2) {
-      candidates.push(
-        {
-          k: 7,
-          label: "Al menos un gol más",
-          prob: m.extra,
-          group: "Tiempo restante",
-        },
-        {
-          k: 8,
-          label: "Sin más goles",
-          prob: 100 - m.extra,
-          group: "Tiempo restante",
-        },
-      );
-    }
-    for (const [i, v] of [m.homeMore, m.awayMore].entries()) {
-      if ((i === 0 ? m.hg : m.ag) === 0 && (i === 0 ? m.ag : m.hg) > 0)
-        continue;
-      const team = short(i === 0 ? m.h : m.a);
-      candidates.push(
-        {
-          k: 9 + i * 2,
-          label: "Marca " + team,
-          group: team + " · Desde ahora",
-          prob: v,
-        },
-        {
-          k: 10 + i * 2,
-          label: team + " no marca más",
-          group: team + " · Desde ahora",
-          prob: 100 - v,
-        },
-      );
-    }
-  }
+  if (active(m)) return liveRanking(m, candidates, now);
   const ranked = [];
   for (const option of candidates.sort((a, b) => b.prob - a.prob)) {
     if (ranked.some((p) => p.group === option.group)) continue;
@@ -1365,26 +1384,53 @@ function ranking(m) {
   return ranked;
 }
 function TopMarkets({ m }) {
-  const top = ranking(m);
-  if (!top.length) return null;
+  const now = useMarketClock();
+  const top = ranking(m, now);
+  if (!top.length && !active(m)) return null;
+  const live = !!active(m);
+  const priced = top.some((p) => p.price);
   return (
     <div className="ranking">
       <h2>
         <Zap size={21} />
         {m.live ? "Top de apuestas en vivo" : "Top de apuestas"}
       </h2>
+      {live && (
+        <div className="liveCriteria">
+          <span>Probabilidad ≥ {minProbability}%</span>
+          <span>Cuota ≥ {minPrice.toFixed(2).replace(".", ",")}</span>
+        </div>
+      )}
       <div className="rankList">
         {top.map((p, index) => {
           const delta =
-            m.live && p.k < 7 ? p.prob - values(m.live.pre)[p.k] : null;
+            live && p.k < 7 ? p.prob - values(m.live.pre)[p.k] : null;
+          const label = p.label
+            .replace(/^Local\b/, () => short(m.h))
+            .replace(/^Visitante\b/, () => short(m.a));
+          const caption = p.group === "Hándicap" ? "Hándicap " + label : label;
           return (
-            <MarketButton m={m} p={p} className="rank" key={p.k}>
+            <MarketButton
+              m={m}
+              p={p}
+              label={caption}
+              className="rank"
+              key={p.k}
+            >
               <span className="place">{index + 1}</span>
               <div className="choice">
-                <strong>{p.label}</strong>
+                <strong>{label}</strong>
                 <small>
                   {p.group}
-                  {delta != null && delta !== 0 && (
+                  {p.price && (
+                    <em className="priceEdge">
+                      {p.edge < 0.1
+                        ? "Menos de 0,1"
+                        : "+" + p.edge.toFixed(1).replace(".", ",")}{" "}
+                      pp sobre la probabilidad implícita
+                    </em>
+                  )}
+                  {!p.price && delta != null && delta !== 0 && (
                     <em className={delta < 0 ? "minus" : ""}>
                       {" "}
                       · {delta > 0 ? "+" : ""}
@@ -1393,13 +1439,48 @@ function TopMarkets({ m }) {
                   )}
                 </small>
               </div>
-              <strong className="rate">{shownPct(m, p.prob)}</strong>
+              <div className="rankValue">
+                <strong className="rate">{shownPct(m, p.prob)}</strong>
+                {live && (
+                  <small className={p.price ? "livePrice" : ""}>
+                    {p.price
+                      ? "Cuota " + decimalQuote(p.price)
+                      : "Teórica " + decimalQuote(theoreticalPrice(p.prob))}
+                  </small>
+                )}
+              </div>
               <Calculator size={15} />
             </MarketButton>
           );
         })}
       </div>
-      <small>Toca una opción para calcular el cobro y la ganancia neta.</small>
+      {!top.length ? (
+        <p className="rankEmpty">
+          Por ahora ningún mercado cumple ambos criterios. El top se actualizará
+          con la próxima jugada.
+        </p>
+      ) : live ? (
+        <small>
+          {priced && (
+            <>
+              Cuotas de {m.offer.source} ·{" "}
+              {fmt(m.offer.checked, {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })}
+              .{" "}
+            </>
+          )}
+          {top.some((p) => !p.price) &&
+            "La cuota teórica es una referencia de Pulso. "}
+          Toca una opción para revisar la cuota en el boleto.
+        </small>
+      ) : (
+        <small>
+          Toca una opción para calcular el cobro y la ganancia neta.
+        </small>
+      )}
     </div>
   );
 }
@@ -2521,7 +2602,11 @@ function App() {
     const timer = setInterval(update, 12000);
     window.addEventListener("focus", update);
     function keys(e) {
-      if (e.key === "/" && !document.querySelector("dialog")) {
+      if (
+        e.key === "/" &&
+        !e.target.closest("input, textarea, select, [contenteditable]") &&
+        !document.querySelector("dialog")
+      ) {
         e.preventDefault();
         setModal("search");
       }
@@ -2595,6 +2680,18 @@ function App() {
       values={values}
       canPredict={canPredict}
       openMarket={openMarket}
+      renderConsultation={(ticket) => (
+        <Consultation
+          {...ticket}
+          events={data.events}
+          teams={data.teams}
+          route={route}
+          describe={full}
+          values={values}
+          canPredict={canPredict}
+          openMarket={openMarket}
+        />
+      )}
     >
       <Header {...props} search={() => setModal("search")} />
       <main className="wrap">

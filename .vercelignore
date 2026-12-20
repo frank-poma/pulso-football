@@ -1,0 +1,11 @@
+.git
+.env*
+dist
+node_modules
+__pycache__
+.ruff_cache
+data/portraits
+data/*.log*
+data/*.tmp
+*.test.js
+test_*.py

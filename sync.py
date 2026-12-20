@@ -1,11 +1,16 @@
 """Refresh the five calendars, recent team sheets and coaching staff."""
 
 from pathlib import Path
+import os
+import tempfile
 from prices import quotes
 import datetime as dt, json, time, urllib.request as http, concurrent.futures as cf
 
 BASE = Path(__file__).resolve().parent
-DATA = BASE / "data"
+BUNDLED = BASE / "data"
+ON_VERCEL = os.environ.get("VERCEL") == "1"
+# The deployed bundle is read-only. Each instance owns its writable copy.
+DATA = Path(tempfile.mkdtemp(prefix="pulso-")) if ON_VERCEL else BUNDLED
 LOGOS = BASE / "public/logos"
 LEAGUES = ["eng.1", "esp.1", "ger.1", "ita.1", "uefa.champions"]
 API = "https://site.api.espn.com/apis/site/v2/sports/soccer/"
@@ -16,7 +21,7 @@ def now():
 
 
 def get(url):
-    with http.urlopen(url, timeout=28) as response:
+    with http.urlopen(url, timeout=6 if ON_VERCEL else 28) as response:
         return response.read()
 
 
@@ -27,6 +32,8 @@ def save(file, obj):
 
 
 def read(file, default):
+    if ON_VERCEL and file.parent == DATA and not file.exists():
+        file = BUNDLED / file.name
     return json.loads(file.read_text()) if file.exists() else default
 
 
@@ -94,6 +101,9 @@ def calendar():
     events = sorted(fixtures.values(), key=lambda m: m["date"])
     result = dict(teams=teams, events=events, updated=today.isoformat())
     save(DATA / "calendar.json", result)
+
+    if ON_VERCEL:
+        return result
 
     def logo(pair):
         key, url = pair
@@ -187,7 +197,7 @@ def parse_lineups(j):
     return result
 
 
-def history(db):
+def history(db, *, limit=None):
     f = DATA / "history.json"
     data = read(f, {})
     season = max(m["season"] for m in db["events"] if m["status"] == "post")
@@ -201,6 +211,7 @@ def history(db):
             or any("individual" not in team for team in data[m["id"]].values())
         )
     ]
+    queue = queue[:limit]
     print(len(queue), "pending", flush=True)
 
     def fetch(m):

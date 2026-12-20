@@ -5,6 +5,7 @@ from math import exp
 import json, datetime as dt, time, re, logging
 from sync import API, LEAGUES, get, now, parse_lineups
 from model import probabilities
+from prices import quotes
 from ball import actions
 
 FIELDS = (
@@ -171,8 +172,23 @@ def snapshot(m, board, doc, stamp):
         available=bool(pred),
         pre=pre,
     )
+    offer = None
+    if pred and detail_state == "in":
+        detail_teams = {
+            str(c["id"]): c for c in info.get("competitors", [])
+        }
+        # The scoreboard and summary can temporarily disagree after a goal.
+        if all(
+            detail_teams.get(t, {}).get("homeAway") == side
+            and str(detail_teams[t].get("score")) == str(goals)
+            for t, side, goals in zip(teams, ("home", "away"), score)
+        ):
+            offer = quotes(doc.get("odds") or doc.get("pickcenter"), stamp, live=True)
+            if offer:
+                offer.update(live=True, score=score)
     return {
         **m,
+        "offer": offer,
         **(pred or {}),
         "status": state,
         "hg": score[0],
