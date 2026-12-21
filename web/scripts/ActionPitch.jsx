@@ -10,7 +10,7 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "lucide-react";
-import "./action.css";
+import "../styles/action.css";
 
 const project = ([x, y]) => {
   const depth = y / (126 - 0.26 * y);

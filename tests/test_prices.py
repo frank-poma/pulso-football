@@ -1,5 +1,5 @@
 from unittest import TestCase
-from prices import decimal_price, quotes
+from src.odds import decimal_price, quotes
 
 
 class TestPrices(TestCase):

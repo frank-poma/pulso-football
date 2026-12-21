@@ -3,10 +3,10 @@ from unittest.mock import patch
 import datetime as dt
 import json
 from types import SimpleNamespace
-from live import forecast, clock, snapshot, Tracker
-from sync import now
-from portraits import match_player
-from model import probabilities
+from src.live import forecast, clock, snapshot, Tracker
+from src.providers.sync import now
+from src.providers.portraits import match_player
+from src.models.poisson import probabilities
 
 
 class LiveTests(unittest.TestCase):
@@ -129,7 +129,7 @@ class LiveTests(unittest.TestCase):
             )
             return json.dumps(dict(events=events))
 
-        with patch("live.get", side_effect=request):
+        with patch("src.live.get", side_effect=request):
             feed = SimpleNamespace(upcoming={"777": self.game})
             tracker.update(feed)
             self.assertEqual(tracker.results["777"]["live"]["label"], "32′")

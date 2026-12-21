@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
-import "./style.css";
+import "../styles/style.css";
 import {
   MarketTools,
   MarketButton,
@@ -45,10 +45,11 @@ import {
   theoreticalPrice,
   decimalQuote,
 } from "./MarketTools";
-import "./markets.css";
-import Consultation from "./Consultation";
-import "./expanded.css";
-import "./daily.css";
+import "../styles/markets.css";
+import Consultation from "./Consultation.jsx";
+import OddsComparison from "./OddsComparison.jsx";
+import "../styles/expanded.css";
+import "../styles/daily.css";
 import { ActionPitch, Replay } from "./ActionPitch";
 import { localDay, dayGroups, eligibleDates, levels, proposals } from "./daily";
 import { liveRanking, minPrice, minProbability } from "./liveMarkets";
@@ -1760,6 +1761,7 @@ function Overview({ m, sides, help, more }) {
         <button className="textbtn" onClick={help}>
           <Info size={16} /> Cómo se calculan los porcentajes
         </button>
+        {m.status === "pre" && <OddsComparison key={m.id} match={m} />}
       </div>
       <div className="card padded insight">
         <TopMarkets m={m} />

@@ -1,5 +1,5 @@
 from unittest import TestCase
-from ball import actions
+from src.providers.ball import actions
 
 
 class ActionTests(TestCase):

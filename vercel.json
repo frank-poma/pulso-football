@@ -6,12 +6,13 @@
   "functions": {
     "api/pulso.py": {
       "maxDuration": 300,
-      "includeFiles": "data/*.json",
-      "excludeFiles": "{dist/**,node_modules/**,data/portraits/**,test_*.py}"
+      "includeFiles": "{data/clubs.json,data/processed/*.json,src/**/*.py}",
+      "excludeFiles": "{dist/**,web/**,public/**,node_modules/**,data/portraits/**,tests/**,.venv/**,server.py,**/__pycache__/**}"
     }
   },
   "crons": [{ "path": "/api/fixtures", "schedule": "0 6 * * *" }],
   "rewrites": [
+    { "source": "/api/predict", "destination": "/api/pulso?resource=predict" },
     { "source": "/api/fixtures", "destination": "/api/pulso?resource=fixtures" },
     { "source": "/api/fixtures/:id", "destination": "/api/pulso?resource=fixtures/:id" },
     { "source": "/api/actions/:id", "destination": "/api/pulso?resource=actions/:id" },

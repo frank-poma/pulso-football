@@ -3,10 +3,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from math import exp
 import json, datetime as dt, time, re, logging
-from sync import API, LEAGUES, get, now, parse_lineups
-from model import probabilities
-from prices import quotes
-from ball import actions
+from src.providers.sync import API, LEAGUES, get, now, parse_lineups
+from src.models.poisson import probabilities
+from src.odds import quotes
+from src.providers.ball import actions
 
 FIELDS = (
     "possessionPct",

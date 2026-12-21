@@ -1,5 +1,5 @@
 from unittest import TestCase
-from player_history import minutes, index_appearances, attach_appearances
+from src.features.player_history import minutes, index_appearances, attach_appearances
 
 
 class TestPlayers(TestCase):

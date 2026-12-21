@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculate, remaining } from "./calculation.js";
+import { calculate, remaining } from "../web/scripts/calculation.js";
 test("Separa cobro, beneficio y probabilidad implícita", () => {
   const result = calculate("100", "1,85");
   assert.equal(result.payout, 185);
@@ -25,8 +25,8 @@ test("Usa el momento de inicio, incluidos los cruces de fecha y zona horaria", (
   assert.equal(remaining(date, Date.parse(date) - 35 * 60000), "35 min");
   assert.equal(remaining(date, Date.parse(date)), "Por iniciar");
 });
-import { combined } from "./calculation.js";
-import { compatible, holds, options } from "./options.js";
+import { combined } from "../web/scripts/calculation.js";
+import { compatible, holds, options } from "../web/scripts/options.js";
 test("Combinadas con redondeo único y cuotas editables", () => {
   const r = combined("100", ["1,85", "2.10"]);
   assert.equal(r.price, 3.885);
@@ -93,7 +93,7 @@ test("Cada mercado adicional coincide con los marcadores que lo cumplen", () => 
   }
 });
 
-import { dayGroups, localDay, proposals } from "./daily.js";
+import { dayGroups, localDay, proposals } from "../web/scripts/daily.js";
 
 function fixture(id, date, changes = {}) {
   return {
@@ -182,8 +182,8 @@ test("Ordena por probabilidad conjunta, con un mercado por partido y sin duplica
   }
 });
 
-import { getQuote, liveRanking } from "./liveMarkets.js";
-import { eligibleDates } from "./daily.js";
+import { getQuote, liveRanking } from "../web/scripts/liveMarkets.js";
+import { eligibleDates } from "../web/scripts/daily.js";
 
 test("El calendario, las tres propuestas y sus cuotas se limitan a la liga elegida", () => {
   const now = Date.parse("2030-04-02T12:00:00Z");

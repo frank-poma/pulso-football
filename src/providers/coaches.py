@@ -1,5 +1,6 @@
 import datetime as dt, json, re, time, concurrent.futures as cf
-from sync import DATA, get, now, save, read
+from src.providers.sync import get, now
+from src.storage import BASE, DATA, read, save
 
 
 def refresh(*, limit=None):
@@ -81,7 +82,7 @@ def refresh(*, limit=None):
         except Exception as e:
             print("Error", team, e, flush=True)
 
-    clubs = read(DATA / "clubs.json", {})
+    clubs = read(BASE / "data" / "clubs.json", {})
     pending = [(team, path) for team, path in clubs.items() if due(team)]
     with cf.ThreadPoolExecutor(2) as pool:
         for i, _ in enumerate(pool.map(coach, pending[:limit])):

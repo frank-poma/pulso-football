@@ -3,7 +3,7 @@ import { MessageCircle, Send, X } from "lucide-react";
 import { getQuote } from "./MarketTools";
 import { readNumber } from "./calculation";
 import { assessment, assessReason, inferMarket, marketChoices, mentionedTeams, percent } from "./consultation";
-import "./consultation.css";
+import "../styles/consultation.css";
 
 const decimal = (n) => n.toLocaleString("es-ES", { maximumFractionDigits: 2 });
 const limit = 24;

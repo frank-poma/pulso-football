@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Agenda y análisis de fútbol en español",
   "scripts": {
-    "test": "python3 -m unittest && node --test calculation.test.js",
+    "test": "python3 -m unittest discover -s tests && node --test tests/*.test.js",
     "build": "vite build",
     "start": "python3 server.py"
   },

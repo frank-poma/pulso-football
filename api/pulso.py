@@ -12,8 +12,10 @@ from uuid import uuid4
 
 from vercel.functions import RuntimeCache
 
-import server
-from sync import DATA, ON_VERCEL, calendar, history, now, save
+from src import service
+from src.providers.coaches import refresh
+from src.providers.sync import calendar, history, now
+from src.storage import DATA, ON_VERCEL, save
 
 cache = RuntimeCache(namespace="pulso-football-v1", strict=True)
 refresh_lock = threading.Lock()
@@ -46,7 +48,7 @@ def cache_feed(feed):
 
 def restore_feed():
     manifest = cache.get("latest")
-    if not manifest or manifest["updated"] <= server.feed.db["updated"]:
+    if not manifest or manifest["updated"] <= service.feed.db["updated"]:
         return
     parts = [cache.get(key) for key in manifest["keys"]]
     if not all(parts):
@@ -54,7 +56,7 @@ def restore_feed():
     data = json.loads(gzip.decompress(base64.b64decode("".join(parts))))
     for name in ("history", "coaches", "squads", "calendar"):
         save(DATA / (name + ".json"), data[name])
-    server.feed = server.Feed()
+    service.feed = service.Feed()
 
 
 def refresh_feed():
@@ -71,17 +73,17 @@ def refresh_feed():
             restore_feed()
         except Exception:
             logging.exception("Could not restore cached feed")
-        age = (now() - dt.datetime.fromisoformat(server.feed.db["updated"])).total_seconds()
+        age = (now() - dt.datetime.fromisoformat(service.feed.db["updated"])).total_seconds()
         if age < 1800:
             next_refresh = time.monotonic() + 1800 - age
             return
         db = calendar()
-        server.feed = server.Feed()
+        service.feed = service.Feed()
         # Bound catch-up work after a period without traffic.
         history(db, limit=32)
-        server.refresh(limit=10)
-        server.feed = server.Feed()
-        cache_feed(server.feed)
+        refresh(limit=10)
+        service.feed = service.Feed()
+        cache_feed(service.feed)
     except Exception:
         logging.exception("Could not refresh football data")
     finally:
@@ -96,7 +98,7 @@ def initialize():
         if initialized:
             return
         try:
-            age = now() - dt.datetime.fromisoformat(server.feed.db["updated"])
+            age = now() - dt.datetime.fromisoformat(service.feed.db["updated"])
             if age.total_seconds() > 1800:
                 restore_feed()
         except Exception:
@@ -111,7 +113,7 @@ def update_live():
         return
     try:
         next_live = time.monotonic() + 10
-        server.tracker.update(server.feed)
+        service.tracker.update(service.feed)
     except Exception:
         logging.exception("Could not update live scores")
     finally:
@@ -122,8 +124,8 @@ async def app(scope, receive, send):
     if scope["type"] != "http":
         return
     path = scope["path"]
+    query = parse_qs(scope.get("query_string", b"").decode("utf-8", "replace"), keep_blank_values=True)
     if path == "/api/pulso":
-        query = parse_qs(scope["query_string"].decode())
         path = "/api/" + query.get("resource", [""])[0]
     if scope["method"] not in ("GET", "HEAD"):
         await send({"type": "http.response.start", "status": 405, "headers": []})
@@ -133,11 +135,11 @@ async def app(scope, receive, send):
     if not initialized:
         await asyncio.to_thread(initialize)
     live = None
-    if path == "/api/fixtures":
+    if path in ("/api/fixtures", "/api/predict"):
         live = asyncio.create_task(asyncio.to_thread(update_live))
         # Return the last snapshot if the sports provider is slow.
         await asyncio.wait([live], timeout=5)
-    status, headers, body = await asyncio.to_thread(server.api_response, path)
+    status, headers, body = await asyncio.to_thread(service.api_response, path, query=query)
     if path == "/api/fixtures" and status == 200:
         headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=6"
     await send({

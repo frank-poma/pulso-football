@@ -1,76 +1,17 @@
 """Shot and goal strength model with independent Poisson scorelines. All inputs precede the fixture."""
 
-from math import exp, factorial
-from collections import defaultdict
+from math import exp
 from statistics import mean
+
+from src.features.team_form import TeamForm
+from src.models.poisson import probabilities
 
 
 def score(m, t):
     return (m["hg"], m["ag"]) if m["h"] == t else (m["ag"], m["hg"])
 
 
-def probabilities(x, y, home_goals=0, away_goals=0):
-    def mass(r):
-        return [exp(-r) * r**k / factorial(k) for k in range(22)]
-
-    p, q = [0] * home_goals + mass(x), [0] * away_goals + mass(y)
-    home = sum(v * sum(q[:i]) for i, v in enumerate(p))
-    draw = sum(a * b for a, b in zip(p, q))
-    raw = [100 * home, 100 * draw, 100 * (1 - home - draw)]
-    output = [int(r) for r in raw]
-    for i in sorted(range(3), key=lambda k: output[k] - raw[k])[: 100 - sum(output)]:
-        output[i] += 1
-    total = x + y
-    return dict(
-        p=output,
-        btts=round(100 * (1 - p[0]) * (1 - q[0])),
-        over=round(
-            100
-            * (
-                1
-                - exp(-total)
-                * sum(
-                    total**k / factorial(k)
-                    for k in range(max(0, 3 - home_goals - away_goals))
-                )
-            )
-        ),
-        goals=[round(x, 2), round(y, 2)],
-    )
-
-
-class Model:
-    def __init__(self, db, history=None):
-        self.shots = {}
-        for game, sides in (history or {}).items():
-            for team, side in sides.items():
-                stats = side.get("stats", {})
-                try:
-                    total, on_target = (
-                        float(stats["totalShots"]),
-                        float(stats["shotsOnTarget"]),
-                    )
-                except (KeyError, TypeError, ValueError):
-                    continue
-                if 0 <= on_target <= total <= 100:
-                    self.shots[game, team] = (total, on_target)
-
-        self.games = defaultdict(list)
-        self.leagues = defaultdict(list)
-        for m in db["events"][::-1]:
-            if m["status"] != "post":
-                continue
-            for t in [m["h"], m["a"]]:
-                self.games[t].append(m)
-            self.leagues[m["l"]].append(m)
-
-    def previous(self, m, t):
-        return [
-            e
-            for e in self.games[t]
-            if e["date"] < m["date"] and e["l"] == m["l"] and e["season"] == m["season"]
-        ]
-
+class Model(TeamForm):
     def predict(self, m, use_shots=True):
         matches = [a for a in self.leagues[m["l"]] if a["date"] < m["date"]][:300]
         h, a = [

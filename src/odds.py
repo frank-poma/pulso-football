@@ -67,3 +67,16 @@ def quotes(offers, checked, *, live=False):
                 prices[f"hcp:{side}:{line}"] = price
         if prices:
             return dict(source=source, prices=prices, checked=checked)
+
+
+def model_price(probability_pct, margin_pct=0):
+    """Decimal price for a model percentage, with optional proportional overround."""
+    p = Decimal(str(probability_pct))
+    margin = Decimal(str(margin_pct))
+    if not p.is_finite() or not margin.is_finite() or not 0 < p < 100 or margin < 0:
+        return None
+    adjusted = (p / 100) * (1 + margin / 100)
+    if adjusted >= 1:
+        return None
+    price = (1 / adjusted).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    return float(price) if price > 1 else None

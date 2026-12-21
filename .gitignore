@@ -1,13 +1,18 @@
 node_modules/
+dist/
+.vercel/
+.venv/
+venv/
 __pycache__/
+*.py[cod]
 *.tmp
 .ruff_cache/
-
-data/*.log*
-
+.pytest_cache/
 .env
 .env.*
-dist/
-data/portraits/
 
-.vercel/
+# Local refreshes. Only the seed under processed/ and the club map are versioned.
+data/*.json
+!data/clubs.json
+data/*.log*
+data/portraits/

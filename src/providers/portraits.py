@@ -1,7 +1,8 @@
 """Conservative matching across the two providers, scoped to one club."""
 
 import re, unicodedata, time, threading
-from sync import DATA, get
+from src.providers.sync import get
+from src.storage import DATA
 
 CACHE = DATA / "portraits"
 CACHE.mkdir(exist_ok=True)

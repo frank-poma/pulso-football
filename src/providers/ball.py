@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 import json
-from sync import API, get
+from src.providers.sync import API, get
 
 LABELS = {
     "foul": "Falta",

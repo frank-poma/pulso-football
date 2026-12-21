@@ -1,17 +1,14 @@
 """Refresh the five calendars, recent team sheets and coaching staff."""
 
-from pathlib import Path
-import os
-import tempfile
-from prices import quotes
-import datetime as dt, json, time, urllib.request as http, concurrent.futures as cf
+import concurrent.futures as cf
+import datetime as dt
+import json
+import time
+import urllib.request as http
 
-BASE = Path(__file__).resolve().parent
-BUNDLED = BASE / "data"
-ON_VERCEL = os.environ.get("VERCEL") == "1"
-# The deployed bundle is read-only. Each instance owns its writable copy.
-DATA = Path(tempfile.mkdtemp(prefix="pulso-")) if ON_VERCEL else BUNDLED
-LOGOS = BASE / "public/logos"
+from src.odds import quotes
+from src.storage import BASE, DATA, LOGOS, ON_VERCEL, read, save
+
 LEAGUES = ["eng.1", "esp.1", "ger.1", "ita.1", "uefa.champions"]
 API = "https://site.api.espn.com/apis/site/v2/sports/soccer/"
 
@@ -23,18 +20,6 @@ def now():
 def get(url):
     with http.urlopen(url, timeout=6 if ON_VERCEL else 28) as response:
         return response.read()
-
-
-def save(file, obj):
-    tmp = file.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
-    tmp.replace(file)
-
-
-def read(file, default):
-    if ON_VERCEL and file.parent == DATA and not file.exists():
-        file = BUNDLED / file.name
-    return json.loads(file.read_text()) if file.exists() else default
 
 
 def calendar():

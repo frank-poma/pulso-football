@@ -1,6 +1,8 @@
 import unittest
-from model import Model, probabilities
-from sync import read, DATA, LEAGUES, LOGOS
+from src.models.model import Model
+from src.models.poisson import probabilities
+from src.providers.sync import LEAGUES
+from src.storage import DATA, LOGOS, read
 
 
 class TestModel(unittest.TestCase):
