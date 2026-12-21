@@ -1,6 +1,14 @@
 # Pulso
 
-Pulso reúne la agenda, la forma de los clubes y los pronósticos de LaLiga, Bundesliga, Premier League, Serie A y Champions League. La interfaz está en español y adapta los horarios a la zona del dispositivo.
+[**Abrir Pulso en Vercel**](https://pulso-football-woad.vercel.app/) · [Modelo estadístico](#modelo) · [Cuotas y margen](#cuotas-y-margen) · [Ejecutar en local](#ejecución-local) · [Arquitectura](#estructura-del-proyecto)
+
+Pulso analiza partidos de LaLiga, Bundesliga, Premier League, Serie A y Champions League. Combina un modelo de Poisson en Python con una interfaz en React para explorar la previa, seguir las jugadas y comparar probabilidades con cuotas. Los horarios se adaptan a la zona del dispositivo.
+
+![Agenda de Pulso con los próximos partidos, ligas y estimaciones del modelo](docs/agenda.jpg)
+
+**Para probar el comparador**, abre un encuentro pendiente con al menos tres partidos previos por equipo. En **Pronósticos**, despliega **Comparar cuotas 1X2** y cambia el margen. Observa qué pasa con las cuotas simuladas mientras se mantienen las probabilidades del modelo.
+
+La captura muestra un ejemplo de la agenda. Las predicciones son estimaciones y el boleto solo simula resultados.
 
 ## Cómo usarlo
 
